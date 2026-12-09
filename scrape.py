@@ -693,7 +693,7 @@ def main():
         except Exception as e:
             log_err("processing", e)
         save_state(st)
-    try:
+        try:
     publish(st, now)
     except Exception as e:
         log_err("publish", e)
