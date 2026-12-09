@@ -808,7 +808,9 @@ function renderWL(){
 /* ---- Cart ---- */
 function saveCart(){sset("saz_cart",CART);counts()}
 function addCart(){
-  if(!CUR)return;var n=$("pn"),f=null;
+  if(!CUR)return;
+  if(CUR.sizes.length>1&&!SZ){toast("Please select a size");return}
+  var n=$("pn"),f=null;
   CART.forEach(function(x){if(x.id===CUR.id&&x.sz===SZ)f=x});
   if(f)f.q=Math.min(20,f.q+QTY);else CART.push({id:CUR.id,sz:SZ,q:QTY,note:n?n.value.trim():""});
   saveCart();toast("Added to cart");
