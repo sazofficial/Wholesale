@@ -512,7 +512,8 @@ async def list_latest(client, chat):
         k = group_key(f.name)
         if k not in got:
             got[k] = {"msg": msg, "msg_id": msg.id, "name": f.name, "size": f.size}
-    return got
+    # msg_id ascending = jo pehle upload hui wo pehle (today's first zip)
+    return dict(sorted(got.items(), key=lambda x: x[1]["msg_id"]))
 
 
 async def download_resume(client, msg, cur, k, st):
