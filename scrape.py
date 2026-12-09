@@ -594,16 +594,17 @@ def process_pending(st, now):
         except Exception as e:
             log_err(f"group {k} processing", e)
             continue
-        PRODS.mkdir(parents=True, exist_ok=True)
-        (PRODS / f"{k}.json").write_text(json.dumps(prods, ensure_ascii=False), encoding="utf-8")
-        cur["json_done"] = True
-        (ZIPS / f"{k}.zip").unlink(missing_ok=True)
-        shutil.rmtree(WORK / k, ignore_errors=True)
-        save_state(st)
-        mark_changed()
-        print(f"{k} ready | products: {len(prods)} | skipped: {len(skipped)}", flush=True)
-        for x in skipped[:30]:
-            print("  -", x, flush=True)
+PRODS.mkdir(parents=True, exist_ok=True)
+(PRODS / f"{k}.json").write_text(json.dumps(prods, ensure_ascii=False), encoding="utf-8")
+cur["json_done"] = True
+(ZIPS / f"{k}.zip").unlink(missing_ok=True)
+shutil.rmtree(WORK / k, ignore_errors=True)
+save_state(st)
+mark_changed()
+print(f"{k} ready | products: {len(prods)} | skipped: {len(skipped)}", flush=True)
+for x in skipped[:30]:
+    print("  -", x, flush=True)
+return  # Ek run mein sirf ek zip process
 
 
 def publish(st, now):
