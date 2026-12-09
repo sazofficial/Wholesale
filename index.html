@@ -769,9 +769,6 @@ function showProduct(p){
     dots+="</div>";
     arrows='<button class="ar l" onclick="moveSlide(-1)" aria-label="Prev">&#8249;</button><button class="ar r" onclick="moveSlide(1)" aria-label="Next">&#8250;</button>';
   }
-</script>
-</body>
-</html>
   SIM=similar(p);SIM_N=Math.min(8,SIM.length);
   var simH="";
   for(var k=0;k<SIM_N;k++)simH+=card(SIM[k],true);
