@@ -612,22 +612,36 @@ function find(id){for(var i=0;i<P.length;i++)if(P[i].id===id)return P[i];return 
 function toast(m){var o=document.querySelector(".toast");if(o)o.remove();var t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2200)}
 function imgU(u){u=String(u||"").trim();if(!u)return "";if(/^(https?:|data:|\/)/.test(u))return u;return (DB&&u.indexOf(DB)!==0?DB:"")+u}
 function norm(r,i){
-  var im=r.images||r.photos||r.imgs||r.image||r.img||r.thumb||[];if(!Array.isArray(im))im=[im];
+  var im=r.images||r.photos||r.imgs||r.image||r.img||r.thumb||(r.m?[r.m]:[]);if(!Array.isArray(im))im=[im];
   im=im.map(function(x){return imgU(x&&typeof x==="object"?(x.url||x.src):x)}).filter(Boolean);
   var vd=r.videos||r.video||[];if(!Array.isArray(vd))vd=[vd];vd=vd.map(imgU).filter(Boolean);
-  var sz=r.sizes||r.size||[];if(typeof sz==="string")sz=sz.split(/[,|\/]/);
+  var sz=r.sizes||r.size||r.s||[];if(typeof sz==="string")sz=sz.split(/[,|\/]/);
   sz=(Array.isArray(sz)?sz:[]).map(function(s){return String(s).trim().toUpperCase()}).filter(Boolean);
-  var pr=parseFloat(String(r.price!=null?r.price:(r.sell_price!=null?r.sell_price:(r.sp||0))).replace(/[^\d.]/g,""))||0;
-  var d=r.date||r.ts||r.time||r.created||0;
+  var rawp=(r.price!=null?r.price:(r.sell_price!=null?r.sell_price:(r.sp!=null?r.sp:(r.p!=null?r.p:0))));
+  var pr=parseFloat(String(rawp).replace(/[^\d.]/g,""))||0;
+  var d=r.date||r.ts||r.time||r.created||r.d||0;
   if(typeof d==="string"&&/^\d+(\.\d+)?$/.test(d))d=+d;
   if(typeof d==="number"){if(d>1e8&&d<1e12)d*=1000}else d=Date.parse(d)||0;
-  return {id:String(r.id||r.pid||("i"+i)),title:String(r.title||r.name||"New Arrival").trim(),price:pr,category:String(r.category||r.cat||""),sizes:sz,images:im.length?im:[PH],videos:vd,text:String(r.text||r.description||r.desc||"").trim(),date:d,full:false,idx:i};
+  return {id:String(r.id||r.pid||r.i||("i"+i)),title:String(r.title||r.name||r.t||"New Arrival").trim(),price:pr,category:String(r.category||r.cat||r.c||""),sizes:sz,images:im.length?im:[PH],videos:vd,text:String(r.text||r.description||r.desc||r.k||"").trim(),date:d,full:false,idx:i};
 }
 function loadDetail(p){
   if(p.full)return Promise.resolve();p.full=true;
-  return fetch(DB+"p/"+encodeURIComponent(p.id)+".json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(r){
-    if(Array.isArray(r))r=r[0]||{};var n=norm(r,p.idx);
-    if(n.images[0]!==PH)p.images=n.images;if(n.videos.length)p.videos=n.videos;if(n.text)p.text=n.text;if(n.sizes.length)p.sizes=n.sizes;
+  var bucket=String(p.id).charAt(1);
+  return fetch(DB+"p/"+bucket+".json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(arr){
+    if(!Array.isArray(arr))return;
+    for(var i=0;i<arr.length;i++){
+      if(String(arr[i].id)===String(p.id)){
+        var full=arr[i];
+        if(full.images&&full.images.length>p.images.length){
+          var newIm=full.images.map(imgU).filter(Boolean);
+          if(newIm.length)p.images=newIm;
+        }
+        if(full.videos&&full.videos.length)p.videos=full.videos.map(imgU).filter(Boolean);
+        if(full.text&&full.text.length>(p.text||"").length)p.text=full.text;
+        if(full.sizes&&full.sizes.length)p.sizes=full.sizes;
+        return;
+      }
+    }
   }).catch(function(){});
 }
 function loadCfg(){
@@ -827,21 +841,8 @@ function showProduct(p){
     '</div>'+
     '</div></div>'+
     (SIM.length?'<h2 class="sh">You may also like</h2><div id="grid2">'+simH+'</div>':"")+'</div>'+
-    '<div class="bar"><div><div class="bp">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+waBtn(p,"wab-s")+'<button type="button" class="btn btn2" onclick="addCart()">Add</button><a class="btn" href="#c/'+p.id+'">Buy</a></div></div>';
-    '<div class="wrap"><a class="back" href="#" onclick="goHomeLogo();return false">&larr; Back</a>'+
-    '<div class="pg"><div><div class="galw"><div class="car" id="car">'+sl.join("")+'</div>'+arrows+'</div>'+dots+'</div>'+
-    '<div class="info"><h1>'+esc(p.title)+'</h1>'+
-    (p.category?'<div class="cchip">'+esc(p.category)+'</div>':"")+
-    szHtml(p)+
-    '<div class="prow"><div class="price">'+inr(p.price)+'</div>'+shareBtn()+'</div>'+
-    '<div class="pq"><span>Quantity</span><div class="qty"><button type="button" onclick="pqChg(-1)" aria-label="Decrease">&minus;</button><span id="pq">'+QTY+'</span><button type="button" onclick="pqChg(1)" aria-label="Increase">+</button></div></div>'+
-    '<div class="bdg"><span>Cash on Delivery</span><span>Quality Checked</span><span>Final Sale</span></div>'+
-    '<div class="pn"><label for="pn">Order note (optional)</label><input id="pn" placeholder="Size, colour, etc."></div>'+
-    (p.text?'<div class="desc">'+esc(p.text)+'</div>':"")+
-    '<div class="bx inl"><button type="button" class="btn btn2" onclick="addCart()">Add to Cart</button><a class="btn" href="#c/'+p.id+'">Buy Now</a>'+waBtn(p,"")+'</div></div></div>'+
-    (SIM.length?'<h2 class="sh">You may also like</h2><div id="grid2">'+simH+'</div>':"")+'</div>'+
-    '<div class="bar"><div><div class="bp">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+waBtn(p,"wab-s")+'<button type="button" class="btn btn2" onclick="addCart()">Add</button><a class="btn" href="#c/'+p.id+'">Buy</a></div></div>';
-  show("product");
+  '<div class="bar"><div><div class="bp">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+waBtn(p,"wab-s")+'<button type="button" class="btn btn2" onclick="addCart()">Add</button><a class="btn" href="#c/'+p.id+'">Buy</a></div></div>';
+show("product");
   document.title=p.title+" | "+C.shop_name;
   var car=$("car");
   if(car&&n>1)car.addEventListener("scroll",function(){setDot(Math.round(car.scrollLeft/car.clientWidth))});
