@@ -693,12 +693,12 @@ def main():
         except Exception as e:
             log_err("processing", e)
         save_state(st)
-        try:
-    publish(st, now)
+    try:
+        publish(st, now)
     except Exception as e:
         log_err("publish", e)
     if not (OUT / "first.json").exists():
-            try:
+        try:
             write_site([], now)
         except Exception as e:
             log_err("khali site files", e)
