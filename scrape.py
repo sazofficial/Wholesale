@@ -32,7 +32,7 @@ VID_DIR = STORE / "videos"
 # Libas public Store API
 LIBAS_API = "https://thelibas.com/wp-json/wc/store/v1/products"
 LIBAS_PAGES = 20
-LIBAS_TIME_LIMIT = 300
+LIBAS_TIME_LIMIT = 1200
 
 
 class OutOfTime(Exception):
