@@ -603,7 +603,7 @@ save_state(st)
 mark_changed()
 print(f"{k} ready | products: {len(prods)} | skipped: {len(skipped)}", flush=True)
 for x in skipped[:30]:
-    print("  -", x, flush=True)
+    print("  -", x, flush=True)|
 return  # Ek run mein sirf ek zip process
 
 
