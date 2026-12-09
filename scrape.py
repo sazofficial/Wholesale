@@ -570,7 +570,7 @@ for k in latest:
         break
 if active is None:
     print("All groups done", flush=True)
-    return
+        return
 cur = st[active]
 if cur["zip_done"]:
     print(f"Active group: {active} (already downloaded, processing baad mein)", flush=True)
