@@ -682,23 +682,23 @@ def main():
     if not chat:
         ERRORS.append("TG_ZIP_CHANNEL secret set nahi hai")
         print("ERROR TG_ZIP_CHANNEL secret set nahi hai", flush=True)
-else:
+    else:
+        try:
+            asyncio.run(sync_downloads(chat, st))
+        except Exception as e:
+            log_err("telegram download", e)
+        save_state(st)
+        try:
+            process_pending(st, now)
+        except Exception as e:
+            log_err("processing", e)
+        save_state(st)
     try:
-        asyncio.run(sync_downloads(chat, st))
-    except Exception as e:
-        log_err("telegram download", e)
-    save_state(st)
-    try:
-        process_pending(st, now)
-    except Exception as e:
-        log_err("processing", e)
-    save_state(st)
-    try:
-        publish(st, now)
+    publish(st, now)
     except Exception as e:
         log_err("publish", e)
     if not (OUT / "first.json").exists():
-        try:
+            try:
             write_site([], now)
         except Exception as e:
             log_err("khali site files", e)
