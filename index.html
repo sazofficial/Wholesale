@@ -110,7 +110,7 @@ header{background:rgba(10,10,10,.92);backdrop-filter:blur(16px);-webkit-backdrop
 .card:hover{border-color:rgba(212,175,55,.4);box-shadow:var(--sh-glow);transform:translateY(-3px)}
 .im{aspect-ratio:4/5;background:var(--surface-2);position:relative;overflow:hidden}
 .im img{width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.22,1,.36,1)}
-.card:hover .im img{transform:scale(1.04)}
+.card:hover .im img{transform:scale(1.04)}.
 .cbadge{position:absolute;top:10px;left:10px;background:rgba(10,10,10,.85);backdrop-filter:blur(8px);border:1px solid rgba(212,175,55,.4);color:var(--gold);font-size:9.5px;font-weight:700;padding:4px 9px;border-radius:3px;letter-spacing:1px;text-transform:uppercase}
 .cbadge.sale{background:linear-gradient(135deg,#B8941E,#D4AF37);color:#0A0A0A;border-color:transparent}
 .wish{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;background:rgba(10,10,10,.7);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;opacity:0}
@@ -670,7 +670,7 @@ function loadData(){
 function isNew(p){return p.date&&Date.now()-p.date<7*864e5}
 function card(p){
   var w=WL.indexOf(p.id)>-1,id=esc(p.id);
-  return '<a class="card" href="#p/'+id+'"><div class="im"><img loading="lazy" decoding="async" src="'+esc(p.images[0])+'" alt="" onerror="this.style.opacity=0">'+(p.src==="libas"?'<span class="cbadge sale">Sale</span>':(isNew(p)?'<span class="cbadge">New</span>':''))+
+  return '<a class="card" href="#p/'+id+'"><div class="im"><img loading="lazy" decoding="async" src="'+esc(p.images[0])+'" alt="" onerror="this.style.opacity=0">'+(p.src==="libas"?'<span class="cbadge sale">Sale</span>':(p.src==="libas"?'<span class="cbadge sale">Sale</span>':'<span class="cbadge">New</span>'))+
   '<button type="button" class="wish'+(w?' on':'')+'" data-id="'+id+'" aria-label="Wishlist" onclick="return wl(event,this.dataset.id)"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></button>'+
   '<span class="cwa" role="button" aria-label="WhatsApp" data-id="'+id+'" onclick="return waGo(event,this.dataset.id)">'+WAI+'</span></div>'+
   '<div class="cb"><div class="ct">'+esc(p.title)+'</div><div class="cp">'+inr(p.price)+'<small>COD</small></div></div></a>';
