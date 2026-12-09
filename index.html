@@ -701,7 +701,7 @@ function pqChg(d){
 }
 
 function szHtml(p){
-  SZ=(p.sizes&&p.sizes.length)?p.sizes[0]:"";
+  SZ=(p.sizes&&p.sizes.length===1)?p.sizes[0]:"";
   if(!p.sizes||!p.sizes.length)return "";
   var free=p.sizes.length===1&&p.sizes[0]==="FREE SIZE";
   return '<div class="szbox"><div class="szh"><span>Select Size</span><em>'+(free?'Free Size':'Required')+'</em></div><div class="szs">'+p.sizes.map(function(s){return '<button type="button" class="szb'+(s===SZ?' on':' pulse')+'" data-s="'+esc(s)+'" onclick="pickSz(this)">'+esc(s)+'</button>'}).join("")+'</div></div>';
