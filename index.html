@@ -370,7 +370,8 @@ a.ft-a:hover{color:var(--gold)}
 .acc details[open] summary::after{content:"\2212"}
 .acc p{margin:0 0 16px;font-size:13.5px;color:var(--text-2);line-height:1.75}
 .acc .desc{margin:0 0 16px}
-.sh{text-align:center;font-size:clamp(26px,4vw,34px);margin:64px 0 20px}{*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.sh{text-align:center;font-size:clamp(26px,4vw,34px);margin:64px 0 20px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -646,8 +647,10 @@ function loadDetail(p){
 }
 function loadCfg(){
   function g(f){return fetch(f,{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.json()})}
-  return g("settings.json").catch(function(){return g("site/settings.json")}).then(function(s){
-    if(s.whatsapp)C.whatsapp=String(s.whatsapp).replace(/\D/g,"");if(s.order_url&&!C.order_url)C.order_url=s.order_url;
+  return g("config.json").catch(function(){return g("settings.json")}).catch(function(){return g("site/settings.json")}).then(function(s){
+    if(s.shop_name)C.shop_name=s.shop_name;
+    if(s.whatsapp)C.whatsapp=String(s.whatsapp).replace(/\D/g,"");
+    if(s.order_url&&!C.order_url)C.order_url=s.order_url;
   }).catch(function(){});
 }
 function loadData(){
