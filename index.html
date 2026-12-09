@@ -850,6 +850,7 @@ function openCheckout(id){
   else{
     var p=find(id);if(!p){location.replace("#");return}
     var same=CUR&&CUR.id===id,n=$("pn");
+    if(same&&p.sizes.length>1&&!SZ){toast("Please select a size");location.replace("#p/"+id);return}
     L.push({p:p,sz:same?SZ:(p.sizes[0]||""),q:same?QTY:1,note:same&&n?n.value.trim():""});
   }
   BUY=L;BUYCART=id==="cart";
