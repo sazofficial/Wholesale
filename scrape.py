@@ -460,6 +460,13 @@ def convert_libas_product(raw, now, start_time):
 
 
 def sync_libas(now):
+    if not SETTINGS.get("libas_enabled", True):
+        print("Libas sync disabled (libas_enabled=false)", flush=True)
+        lf = PRODS / "libas.json"
+        if lf.exists():
+            lf.unlink()
+            mark_changed()
+        return
     start = time.time()
     print("Libas sync: starting", flush=True)
     try:
