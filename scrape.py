@@ -213,8 +213,8 @@ def save_media(names, index):
                 if not out.exists():
                     with Image.open(p) as im:
                         im = im.convert("RGB")
-                        im.thumbnail((800, 800), Image.LANCZOS)
-                        im.save(out, "JPEG", quality=72, optimize=True, progressive=True)
+                        im.thumbnail((600, 600), Image.LANCZOS)
+                        im.save(out, "JPEG", quality=60, optimize=True, progressive=True)
                 if f"images/{out.name}" not in images:
                     images.append(f"images/{out.name}")
             elif ext == ".mp4" and p.stat().st_size <= MAX_VIDEO:
@@ -383,8 +383,8 @@ def download_libas_image(url):
         tmp.write_bytes(data)
         with Image.open(tmp) as im:
             im = im.convert("RGB")
-            im.thumbnail((800, 800), Image.LANCZOS)
-            im.save(out, "JPEG", quality=72, optimize=True, progressive=True)
+            im.thumbnail((600, 600), Image.LANCZOS)
+            im.save(out, "JPEG", quality=60, optimize=True, progressive=True)
         tmp.unlink(missing_ok=True)
         return f"images/{out.name}"
     except Exception as e:
