@@ -303,7 +303,7 @@ def write_site(products, now):
     products.sort(key=lambda p: p["date"], reverse=True)
     compact = [{"i": p["id"], "t": p["title"], "p": p["price"], "d": p["date"],
                 "k": p["text"], "m": p["images"][0], "c": p.get("category", ""),
-                "s": p.get("sizes", [])} for p in products]
+                "s": p.get("sizes", []), "src": p.get("source", "")} for p in products]
     (OUT / "first.json").write_text(json.dumps(compact[:40], ensure_ascii=False), encoding="utf-8")
     (OUT / "light.json").write_text(json.dumps(compact, ensure_ascii=False), encoding="utf-8")
     buckets = {c: [] for c in "0123456789abcdef"}
@@ -451,6 +451,7 @@ def convert_libas_product(raw, now, start_time):
             "id": pid, "title": name[:140], "raw": name, "text": desc,
             "price": final_price, "date": date_str, "category": category, "crop": "",
             "images": images, "videos": [], "sizes": sizes,
+    "source": "libas",
         }
     except Exception as e:
         print(f"Libas convert error: {e}", flush=True)
