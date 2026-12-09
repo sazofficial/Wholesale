@@ -349,8 +349,6 @@ def detect_category(title, text, sizes):
     if re.search(r"salwar|kameez|suit", t): return "Salwar Kameez"
     if not sizes: return "Unstitched"
     return "Other"
-
-
 def _libas_get(url, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": "SAZ-Sync/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -560,23 +558,23 @@ async def sync_downloads(chat, st):
                 (PRODS / f"{k}.json").unlink(missing_ok=True)
                 mark_changed()
                 print("naya zip mila:", k, info["name"], flush=True)
-save_state(st)
-# Sirf PEHLI incomplete zip download karo (ek time par ek)
-active = None
-for k in latest:
-    cur = st.get(k)
-    if cur and not cur["json_done"]:
-        active = k
-        break
-if active is None:
-    print("All groups done", flush=True)
-        return
-cur = st[active]
-if cur["zip_done"]:
-    print(f"Active group: {active} (already downloaded, processing baad mein)", flush=True)
-    return
-print(f"Active group: {active} (downloading)", flush=True)
-await download_resume(client, latest[active]["msg"], cur, active, st)
+        save_state(st)
+        # Sirf PEHLI incomplete zip download karo (ek time par ek)
+        active = None
+        for k in latest:
+            cur = st.get(k)
+            if cur and not cur["json_done"]:
+                active = k
+                break
+        if active is None:
+            print("All groups done", flush=True)
+            return
+        cur = st[active]
+        if cur["zip_done"]:
+            print(f"Active group: {active} (already downloaded, processing baad mein)", flush=True)
+            return
+        print(f"Active group: {active} (downloading)", flush=True)
+        await download_resume(client, latest[active]["msg"], cur, active, st)
 
 
 def process_pending(st, now):
@@ -594,17 +592,17 @@ def process_pending(st, now):
         except Exception as e:
             log_err(f"group {k} processing", e)
             continue
-PRODS.mkdir(parents=True, exist_ok=True)
-(PRODS / f"{k}.json").write_text(json.dumps(prods, ensure_ascii=False), encoding="utf-8")
-cur["json_done"] = True
-(ZIPS / f"{k}.zip").unlink(missing_ok=True)
-shutil.rmtree(WORK / k, ignore_errors=True)
-save_state(st)
-mark_changed()
-print(f"{k} ready | products: {len(prods)} | skipped: {len(skipped)}", flush=True)
-for x in skipped[:30]:
-    print("  -", x, flush=True)
-return  # Ek run mein sirf ek zip process
+        PRODS.mkdir(parents=True, exist_ok=True)
+        (PRODS / f"{k}.json").write_text(json.dumps(prods, ensure_ascii=False), encoding="utf-8")
+        cur["json_done"] = True
+        (ZIPS / f"{k}.zip").unlink(missing_ok=True)
+        shutil.rmtree(WORK / k, ignore_errors=True)
+        save_state(st)
+        mark_changed()
+        print(f"{k} ready | products: {len(prods)} | skipped: {len(skipped)}", flush=True)
+        for x in skipped[:30]:
+            print("  -", x, flush=True)
+        return
 
 
 def publish(st, now):
@@ -672,7 +670,6 @@ def main():
     CHANGED.unlink(missing_ok=True)
     st = load_state()
 
-    # NEW: Libas sync first (fast, ~3-5 min, always runs)
     try:
         sync_libas(now)
     except Exception as e:
