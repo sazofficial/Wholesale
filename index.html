@@ -559,14 +559,12 @@ a.ft-a:hover{color:var(--gold)}
     </div>
   </div>
   <div class="ft-bot" id="ft-bot">
-    © 2024 SAZ • Final Sale • No Returns • Free COD
+    © 2026 SAZ • Final Sale • No Returns • Free COD
     <div class="pays"><span>UPI</span><span>COD</span><span>Card</span></div>
   </div>
 </footer>
 
-<!-- SCRIPTS (PART 2 JS will be added below) -->
-</body>
-</html>
+<script>
 function pqChg(d){
   QTY=Math.max(1,Math.min(20,QTY+d));
   var e=$("pq");
@@ -642,6 +640,9 @@ function showProduct(p){
     dots+="</div>";
     arrows='<button class="ar l" onclick="moveSlide(-1)" aria-label="Prev">&#8249;</button><button class="ar r" onclick="moveSlide(1)" aria-label="Next">&#8250;</button>';
   }
+</script>
+</body>
+</html>
   SIM=similar(p);SIM_N=Math.min(8,SIM.length);
   var simH="";
   for(var k=0;k<SIM_N;k++)simH+=card(SIM[k],true);
