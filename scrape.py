@@ -560,12 +560,23 @@ async def sync_downloads(chat, st):
                 (PRODS / f"{k}.json").unlink(missing_ok=True)
                 mark_changed()
                 print("naya zip mila:", k, info["name"], flush=True)
-        save_state(st)
-        for k, info in latest.items():
-            cur = st[k]
-            if cur["zip_done"] or time.time() > DL_DEADLINE:
-                continue
-            await download_resume(client, info["msg"], cur, k, st)
+save_state(st)
+# Sirf PEHLI incomplete zip download karo (ek time par ek)
+active = None
+for k in latest:
+    cur = st.get(k)
+    if cur and not cur["json_done"]:
+        active = k
+        break
+if active is None:
+    print("All groups done", flush=True)
+    return
+cur = st[active]
+if cur["zip_done"]:
+    print(f"Active group: {active} (already downloaded, processing baad mein)", flush=True)
+    return
+print(f"Active group: {active} (downloading)", flush=True)
+await download_resume(client, latest[active]["msg"], cur, active, st)
 
 
 def process_pending(st, now):
