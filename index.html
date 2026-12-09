@@ -339,7 +339,38 @@ a.ft-a:hover{color:var(--gold)}
 .ft-bot .pays{display:flex;justify-content:center;gap:10px;margin-top:10px;font-size:10px;color:var(--muted-2);letter-spacing:2px;text-transform:uppercase}
 .ft-bot .pays span{padding:4px 8px;border:1px solid var(--border);border-radius:3px}
 
-@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* ===== PREMIUM PRODUCT PAGE ===== */
+@media(min-width:800px){.gcol{position:sticky;top:92px;align-self:start}}
+.car{border:0;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.sl{aspect-ratio:4/5;background:#111}
+.sl img,.sl video{object-fit:cover}
+.gcnt{position:absolute;right:12px;bottom:12px;z-index:2;background:rgba(10,10,10,.75);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(212,175,55,.35);color:var(--gold);font-size:11px;font-weight:700;letter-spacing:1px;padding:5px 11px;border-radius:20px}
+.gnew{position:absolute;left:12px;top:12px;z-index:2;background:var(--gold-btn);color:#0A0A0A;font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding:5px 11px;border-radius:3px}
+.info{background:transparent;border:0;padding:4px 0 0}
+@media(min-width:800px){.info{padding:8px 0 0 8px}}
+.info h1{font-size:clamp(26px,5vw,36px);font-weight:600;line-height:1.15;margin:0 0 16px}
+.cchip{border:0;padding:0;margin:0 0 10px;letter-spacing:3px;font-size:11px}
+.prow{padding:16px 0;margin:0 0 18px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);align-items:flex-end}
+.price{font-size:44px}
+.ptax{font-size:11px;color:var(--green);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-top:8px}
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 22px}
+.trust>div{text-align:center;padding:14px 6px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.trust svg{width:22px;height:22px;stroke:var(--gold);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin:0 auto 6px;display:block}
+.trust b{display:block;font-size:11.5px;color:var(--text);font-weight:600}
+.trust span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+.szbox{background:transparent;padding:0;border:0;margin:0 0 18px}
+.szh{justify-content:flex-start;gap:10px}
+.szg{margin-left:auto;color:var(--gold);font-size:10.5px;letter-spacing:1px;text-decoration:underline;text-underline-offset:3px}
+.szb{min-width:56px;height:48px;border-radius:6px}
+.acc{margin:24px 0 0;border-top:1px solid var(--border)}
+.acc details{border-bottom:1px solid var(--border)}
+.acc summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 2px;font-family:var(--font-serif);font-size:19px;font-weight:600;color:var(--text)}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary::after{content:"+";color:var(--gold);font-size:22px;font-family:var(--font-sans);font-weight:300}
+.acc details[open] summary::after{content:"\2212"}
+.acc p{margin:0 0 16px;font-size:13.5px;color:var(--text-2);line-height:1.75}
+.acc .desc{margin:0 0 16px}
+.sh{text-align:center;font-size:clamp(26px,4vw,34px);margin:64px 0 20px}{*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -704,7 +735,7 @@ function szHtml(p){
   SZ=(p.sizes&&p.sizes.length===1)?p.sizes[0]:"";
   if(!p.sizes||!p.sizes.length)return "";
   var free=p.sizes.length===1&&p.sizes[0]==="FREE SIZE";
-  return '<div class="szbox"><div class="szh"><span>Select Size</span><em>'+(free?'Free Size':'Required')+'</em></div><div class="szs">'+p.sizes.map(function(s){return '<button type="button" class="szb'+(s===SZ?' on':' pulse')+'" data-s="'+esc(s)+'" onclick="pickSz(this)">'+esc(s)+'</button>'}).join("")+'</div></div>';
+  return '<div class="szbox"><div class="szh"><span>Select Size</span><a class="szg" href="#" onclick="openPolicy(\'size\');return false">Size Guide</a><em>'+(free?'Free Size':'Required')+'</em></div><div class="szs">'+p.sizes.map(function(s){return '<button type="button" class="szb'+(s===SZ?' on':' pulse')+'" data-s="'+esc(s)+'" onclick="pickSz(this)">'+esc(s)+'</button>'}).join("")+'</div></div>';
 }
 
 function pickSz(b){
@@ -728,6 +759,7 @@ function goSlide(i){
 function setDot(i){
   var ds=document.querySelectorAll("#dots button");
   for(var k=0;k<ds.length;k++)ds[k].className=k===i?"on":"";
+  var g=$("gcnt");if(g)g.textContent=(i+1)+" / "+ds.length;
 }
 
 function waLink(p){
@@ -773,6 +805,29 @@ function showProduct(p){
   var simH="";
   for(var k=0;k<SIM_N;k++)simH+=card(SIM[k],true);
   $("product").innerHTML=
+    '<div class="wrap"><a class="back" href="#" onclick="goHomeLogo();return false">&larr; Back</a>'+
+    '<div class="pg"><div class="gcol"><div class="galw"><div class="car" id="car">'+sl.join("")+'</div>'+arrows+(n>1?'<div class="gcnt" id="gcnt">1 / '+n+'</div>':'')+(isNew(p)?'<span class="gnew">New</span>':'')+'</div>'+dots+'</div>'+
+    '<div class="info">'+
+    (p.category?'<div class="cchip">'+esc(p.category)+'</div>':"")+
+    '<h1>'+esc(p.title)+'</h1>'+
+    '<div class="prow"><div><div class="price">'+inr(p.price)+'</div><div class="ptax">Free delivery &bull; Pay on delivery</div></div>'+shareBtn()+'</div>'+
+    '<div class="trust">'+
+      '<div><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg><b>Free COD</b><span>Pay on arrival</span></div>'+
+      '<div><svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/></svg><b>Quality Checked</b><span>Before dispatch</span></div>'+
+      '<div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>4-7 Days</b><span>All India</span></div>'+
+    '</div>'+
+    szHtml(p)+
+    '<div class="pq"><span>Quantity</span><div class="qty"><button type="button" onclick="pqChg(-1)" aria-label="Decrease">&minus;</button><span id="pq">'+QTY+'</span><button type="button" onclick="pqChg(1)" aria-label="Increase">+</button></div></div>'+
+    '<div class="pn"><label for="pn">Order note (optional)</label><input id="pn" placeholder="Size, colour, etc."></div>'+
+    '<div class="bx inl" style="margin-top:18px"><button type="button" class="btn btn2" onclick="addCart()">Add to Cart</button><a class="btn" href="#c/'+p.id+'">Buy Now</a>'+waBtn(p,"")+'</div>'+
+    '<div class="acc">'+
+      (p.text?'<details open><summary>Product Details</summary><div class="desc">'+esc(p.text)+'</div></details>':"")+
+      '<details><summary>Shipping &amp; Delivery</summary><p>'+POL.shipping[1]+'</p></details>'+
+      '<details><summary>Returns Policy</summary><p>'+POL.returns[1]+'</p></details>'+
+    '</div>'+
+    '</div></div>'+
+    (SIM.length?'<h2 class="sh">You may also like</h2><div id="grid2">'+simH+'</div>':"")+'</div>'+
+    '<div class="bar"><div><div class="bp">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+waBtn(p,"wab-s")+'<button type="button" class="btn btn2" onclick="addCart()">Add</button><a class="btn" href="#c/'+p.id+'">Buy</a></div></div>';
     '<div class="wrap"><a class="back" href="#" onclick="goHomeLogo();return false">&larr; Back</a>'+
     '<div class="pg"><div><div class="galw"><div class="car" id="car">'+sl.join("")+'</div>'+arrows+'</div>'+dots+'</div>'+
     '<div class="info"><h1>'+esc(p.title)+'</h1>'+
