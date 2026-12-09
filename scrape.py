@@ -31,7 +31,7 @@ VID_DIR = STORE / "videos"
 
 # Libas public Store API
 LIBAS_API = "https://thelibas.com/wp-json/wc/store/v1/products"
-LIBAS_PAGES = 5
+LIBAS_PAGES = 20
 LIBAS_TIME_LIMIT = 300
 
 
@@ -189,7 +189,7 @@ def margin_for(w):
     for s in SLABS:
         if w <= s["upto"]:
             return s["add"]
-    return None
+    return SLABS[-1]["add"] if SLABS else None
 
 
 def file_hash(p):
@@ -474,13 +474,32 @@ def sync_libas(now):
         print(f"Libas fetch failed: {e}", flush=True)
         return
     print(f"Libas sync: fetched {len(raws)} raw products", flush=True)
+    existing = {}
+    lf = PRODS / "libas.json"
+    if lf.exists():
+        try:
+            for p in json.loads(lf.read_text(encoding="utf-8")):
+                existing[p["id"]] = p
+        except Exception:
+            pass
     converted = []
+    processed = set()
     for raw in raws:
         if time.time() - start > LIBAS_TIME_LIMIT:
-            print("Libas sync: time limit hit", flush=True)
+            print("Libas sync: time limit hit, keeping existing", flush=True)
             break
+        libas_id = raw.get("id", "")
+        pid = "p" + hashlib.sha1(f"libas-{libas_id}".encode()).hexdigest()[:8]
+        if pid in existing:
+            converted.append(existing[pid])
+            processed.add(pid)
+            continue
         p = convert_libas_product(raw, now, start)
         if p:
+            converted.append(p)
+            processed.add(p["id"])
+    for pid, p in existing.items():
+        if pid not in processed:
             converted.append(p)
     print(f"Libas sync: {len(converted)} products ready", flush=True)
     PRODS.mkdir(parents=True, exist_ok=True)
