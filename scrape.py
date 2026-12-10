@@ -213,8 +213,8 @@ def save_media(names, index):
                 if not out.exists():
                     with Image.open(p) as im:
                         im = im.convert("RGB")
-                        im.thumbnail((600, 600), Image.LANCZOS)
-                        im.save(out, "JPEG", quality=60, optimize=True, progressive=True)
+                        im.thumbnail((720, 720), Image.LANCZOS)
+                        im.save(out, "JPEG", quality=70, optimize=True, progressive=True)
                 if f"images/{out.name}" not in images:
                     images.append(f"images/{out.name}")
             elif ext == ".mp4" and p.stat().st_size <= MAX_VIDEO:
