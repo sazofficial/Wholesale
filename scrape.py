@@ -488,6 +488,9 @@ def sync_libas(now):
         if time.time() - start > LIBAS_TIME_LIMIT:
             print("Libas sync: time limit hit, keeping existing", flush=True)
             break
+        if DEADLINE and time.time() > DEADLINE - 30:
+            print("Libas sync: run deadline approaching, stopping", flush=True)
+            break
         libas_id = raw.get("id", "")
         pid = "p" + hashlib.sha1(f"libas-{libas_id}".encode()).hexdigest()[:8]
         if pid in existing:
@@ -690,26 +693,33 @@ def main():
     CHANGED.unlink(missing_ok=True)
     st = load_state()
 
-    try:
-        sync_libas(now)
-    except Exception as e:
-        log_err("libas sync", e)
-
     chat = os.environ.get("TG_ZIP_CHANNEL")
     if not chat:
         ERRORS.append("TG_ZIP_CHANNEL secret set nahi hai")
         print("ERROR TG_ZIP_CHANNEL secret set nahi hai", flush=True)
     else:
+        # Priority 1: Telegram zips download (pehle)
         try:
             asyncio.run(sync_downloads(chat, st))
         except Exception as e:
             log_err("telegram download", e)
         save_state(st)
+
+        # Priority 2: Jo download ho chuke process karo
         try:
             process_pending(st, now)
         except Exception as e:
             log_err("processing", e)
         save_state(st)
+
+    # Priority 3: Libas (sirf agar time bacha hai)
+    if time.time() < DEADLINE - 120:
+        try:
+            sync_libas(now)
+        except Exception as e:
+            log_err("libas sync", e)
+    else:
+        print("Skipping libas (no time left)", flush=True)
     try:
         publish(st, now)
     except Exception as e:
