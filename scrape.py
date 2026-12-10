@@ -383,8 +383,8 @@ def download_libas_image(url):
         tmp.write_bytes(data)
         with Image.open(tmp) as im:
             im = im.convert("RGB")
-            im.thumbnail((600, 600), Image.LANCZOS)
-            im.save(out, "JPEG", quality=60, optimize=True, progressive=True)
+            im.thumbnail((720, 720), Image.LANCZOS)
+            im.save(out, "JPEG", quality=70, optimize=True, progressive=True)
         tmp.unlink(missing_ok=True)
         return f"images/{out.name}"
     except Exception as e:
