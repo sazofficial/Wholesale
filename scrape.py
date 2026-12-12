@@ -57,6 +57,19 @@ PRODUCT_LIKE = re.compile(r"fabric|sizes?\b|singles?|rate|mention on pic|book fa
 EMOJI_RE = re.compile("[\U0001F000-\U0001FFFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200d\u2122\u00A9\u00AE]")
 RATE_RE = re.compile(r"\brate\s*[:\-=]*\s*(?:₹|rs\.?)?\s*-?\s*(\d[\d,]{2,6})", re.I)
 SIZE_ALIAS = {"XXXL": "3XL", "XXXXL": "4XL"}
+PRICE_EXPLICIT = re.compile(
+    r"(?:single\s*pc(?:ece)?\s*(?:price)?|price|colour|color|black|set)"
+    r"[\s:.\-\u2014\u2013]*(?:[\w\s]{0,40}?[\s:.\-\u2014\u2013]+)?(?:₹|rs\.?|inr)?\s*(\d[\d,]{2,6})\s*/?-?",
+    re.I
+)
+PRICE_SIZE = re.compile(
+    r"(?:\d+\s*)?size[\s:.\-\u2014\u2013]*(?:₹|rs\.?|inr)?\s*(\d[\d,]{2,6})\s*/?-?",
+    re.I
+)
+PROMO_TITLE = re.compile(
+    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR",
+    re.I
+)
 
 
 def parse_dt(d, t):
@@ -138,19 +151,24 @@ def make_product(text, sender):
         mv = VARIANT_RE.match(l.replace("*", "").strip())
         if mv and not LABEL_BOLD.match(mv.group(1).strip()):
             variants.append((mv.group(1).strip(), int(mv.group(2))))
-    single = PRICE_NOW.search(text) or PRICE_SGL.search(text) or RATE_RE.search(text)
+    price_text = EMOJI_RE.sub(" ", text)
+    single = (PRICE_NOW.search(price_text) or PRICE_SGL.search(price_text)
+              or RATE_RE.search(price_text) or PRICE_EXPLICIT.search(price_text)
+              or PRICE_SIZE.search(price_text))
     if not variants and single:
         variants = [(None, int(single.group(1).replace(",", "")))]
     variants = [(c, p) for c, p in variants if 10 <= p <= 500000]
+    is_inquiry = False
     if not variants:
-        return None, "price nahi"
+        is_inquiry = True
+        variants = [(None, 0)]
     name = None
     dno = re.search(r"d\.?\s*no\s*[:\-]*\s*\*?\s*([A-Za-z0-9\-\. ]{2,20})", text, re.I)
     for x in raw_lines:
         cx = clean_line(x)
         if x.strip().startswith("*") and cx and not cx.startswith("("):
             c = cx
-            if c and not LABEL_BOLD.match(c) and not re.search(r"DELIVERY|RATE|READY TO|BOOK|LIMITED|STOCK|LIST", c, re.I) and ":" not in c and 4 <= len(c) <= 80 and not PRICE_SGL.search(c):
+            if c and not LABEL_BOLD.match(c) and not PROMO_TITLE.search(c) and not re.search(r"DELIVERY|RATE|READY TO|BOOK|LIMITED|STOCK|LIST", c, re.I) and ":" not in c and 4 <= len(c) <= 80 and not PRICE_SGL.search(c):
                 if re.search(r"\d", c):
                     name = c
                     break
@@ -181,7 +199,7 @@ def make_product(text, sender):
     for code, price in variants:
         title = name if code is None else f"{name} - {code}"
         out.append({"name": title[:140], "price": price, "sizes": sizes,
-                    "description": desc_txt, "code": code or ""})
+                    "description": desc_txt, "code": code or "", "inquiry": is_inquiry})
     return out, None
 
 
@@ -235,7 +253,7 @@ def build(msgs, index, now):
     items, media, skipped = [], [], []
     for m in msgs:
         files, text = clean_text(m["text"])
-        files = [f for f in files if not f.upper().startswith("GIF")]
+        files = [f for f in files if not (f.upper().startswith("GIF") or f.upper().startswith("STK-") or f.upper().startswith("STK_"))]
         if not text.strip():
             if files:
                 media.append((m["time"], files))
@@ -266,10 +284,16 @@ def build(msgs, index, now):
         if not images:
             skipped.append(f"photo nahi ({it['time']:%d-%m %H:%M}): " + prod["name"][:60])
             continue
-        mg = margin_for(prod["price"])
-        if mg is None:
-            skipped.append(f"slab se bahar ({prod['price']}): " + prod["name"][:60])
-            continue
+        is_inq = prod.get("inquiry", False) or prod["price"] == 0
+        if is_inq:
+            final_price = 0
+        else:
+            mg = margin_for(prod["price"])
+            if mg is None:
+                final_price = 0
+                is_inq = True
+            else:
+                final_price = prod["price"] + mg
         key = (prod["name"].lower(), prod["description"].lower(), images[0])
         if key in best_map and best_map[key][0] >= it["time"]:
             continue
@@ -277,7 +301,7 @@ def build(msgs, index, now):
         cat = detect_category(prod["name"], prod["description"], prod["sizes"])
         best_map[key] = (it["time"], {
             "id": pid, "title": prod["name"], "raw": prod["name"], "text": prod["description"],
-            "price": prod["price"] + mg, "date": it["time"].isoformat(), "category": cat, "crop": "",
+            "price": final_price, "inquiry": is_inq, "date": it["time"].isoformat(), "category": cat, "crop": "",
             "images": images, "videos": videos, "sizes": prod["sizes"], "_key": norm_key(prod)})
     return [v[1] for v in best_map.values()], skipped
 
@@ -303,7 +327,7 @@ def write_site(products, now):
     products.sort(key=lambda p: p["date"], reverse=True)
     compact = [{"i": p["id"], "t": p["title"], "p": p["price"], "d": p["date"],
                 "k": p["text"], "m": p["images"][0], "c": p.get("category", ""),
-                "s": p.get("sizes", []), "src": p.get("source", "")} for p in products]
+                "s": p.get("sizes", []), "src": p.get("source", ""), "inq": p.get("inquiry", False)} for p in products]
     (OUT / "first.json").write_text(json.dumps(compact[:40], ensure_ascii=False), encoding="utf-8")
     (OUT / "light.json").write_text(json.dumps(compact, ensure_ascii=False), encoding="utf-8")
     buckets = {c: [] for c in "0123456789abcdef"}
@@ -342,6 +366,11 @@ def process_zip(zip_path, now, tag):
 def detect_category(title, text, sizes):
     """Classify product. No size → Unstitched. Else keyword match → category."""
     t = (title + " " + (text or "")).lower()
+    if re.search(r"kaftaan|kaftan", t): return "Kaftaan"
+    if re.search(r"burqa|burkha|naqab", t): return "Burqa"
+    if re.search(r"abaya|abayas", t): return "Abaya"
+    if re.search(r"hijab|scarf", t): return "Hijab & Naqab"
+    if re.search(r"modest|co-ord|co ord", t): return "Modest Wear"
     if re.search(r"sharara|gharara", t): return "Sharara & Gharara"
     if re.search(r"palazzo", t): return "Palazzo Sets"
     if re.search(r"kurti", t): return "Kurtis"
@@ -451,7 +480,7 @@ def convert_libas_product(raw, now, start_time):
             "id": pid, "title": name[:140], "raw": name, "text": desc,
             "price": final_price, "date": date_str, "category": category, "crop": "",
             "images": images, "videos": [], "sizes": sizes,
-    "source": "libas",
+            "source": "libas",
         }
     except Exception as e:
         print(f"Libas convert error: {e}", flush=True)
