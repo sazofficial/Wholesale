@@ -342,6 +342,10 @@ def write_site(products, now):
 
 def group_key(name):
     n = name.lower()
+    numeric_map = SETTINGS.get("numeric_group_map", {})
+    for pattern, group in numeric_map.items():
+        if pattern in n:
+            return group
     for o in SETTINGS.get("group_order", []):
         if o.lower() in n:
             return o.lower()
