@@ -17,5 +17,7 @@
   "shop_name": "SAZ",
   "order_url": "https://script.google.com/macros/s/AKfycbyS4-kS0zwY5qYmTCTWy2P874t1cTFpIhYuQi6sbl0kAwo_yxwMd8sduzseErq1g6IQ/exec",
   "block_words": [],
-  "libas_enabled": true
+  "libas_enabled": true,
+  "libas_top_n": 12,
+  "force_reprocess": ["burkha"]
 }
