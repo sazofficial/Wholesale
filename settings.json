@@ -12,12 +12,13 @@
     {"upto": 10000, "add": 1500}
   ],
   "days": 20,
-  "group_order": ["sapphire", "z&a", "burkha", "5_6111450987161984961"],
+  "group_order": ["sapphire", "z&a", "burkha"],
+  "numeric_group_map": {"5_6111450987161984961": "burkha"},
   "whatsapp": "919712236376",
   "shop_name": "SAZ",
   "order_url": "https://script.google.com/macros/s/AKfycbyS4-kS0zwY5qYmTCTWy2P874t1cTFpIhYuQi6sbl0kAwo_yxwMd8sduzseErq1g6IQ/exec",
   "block_words": [],
   "libas_enabled": true,
   "libas_top_n": 12,
-  "force_reprocess": []
+  "force_reprocess": ["burkha", "5_6111450987161984961"]
 }
