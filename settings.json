@@ -20,5 +20,5 @@
   "block_words": [],
   "libas_enabled": true,
   "libas_top_n": 12,
-  "force_reprocess": ["burkha", "5_6111450987161984961"]
+  "force_reprocess": []
 }
