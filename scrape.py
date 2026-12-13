@@ -7,6 +7,78 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 from telethon import TelegramClient
 from telethon.sessions import StringSession
+import boto3
+from botocore.config import Config
+
+R2_PUBLIC = os.environ.get("R2_PUBLIC_URL", "").rstrip("/")
+R2_BUCKET = os.environ.get("R2_BUCKET", "saz-images")
+_r2 = None
+
+def get_r2():
+    global _r2
+    if _r2 is None:
+        _r2 = boto3.client(
+            service_name="s3",
+            endpoint_url=f"https://{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
+            aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
+            aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+            region_name="auto",
+            config=Config(signature_version="s3v4"),
+        )
+    return _r2
+
+def r2_upload_file(local_path, key, content_type="image/jpeg"):
+    try:
+        get_r2().upload_file(
+            str(local_path), R2_BUCKET, key,
+            ExtraArgs={"ContentType": content_type, "CacheControl": "public, max-age=31536000, immutable"}
+        )
+        return True
+    except Exception as e:
+        print(f"R2 upload failed: {key}: {e}", flush=True)
+        return False
+
+def r2_url(path):
+    if not path or path.startswith("http"):
+        return path
+    if not R2_PUBLIC:
+        return path
+    return f"{R2_PUBLIC}/{path}"
+
+def migrate_products_to_r2():
+    if not R2_PUBLIC:
+        return
+    flag = STORE / ".r2_migrated.flag"
+    if flag.exists():
+        return
+    print("R2 migration: starting (one-time, may take 5-10 min)", flush=True)
+    for f in PRODS.glob("*.json"):
+        try:
+            arr = json.loads(f.read_text(encoding="utf-8"))
+            changed = False
+            for p in arr:
+                for field in ("images", "videos"):
+                    if field not in p:
+                        continue
+                    ct = "video/mp4" if field == "videos" else "image/jpeg"
+                    new_list = []
+                    for item in p[field]:
+                        if item.startswith("http"):
+                            new_list.append(item)
+                            continue
+                        local = STORE / item
+                        if local.exists() and r2_upload_file(local, item, ct):
+                            new_list.append(r2_url(item))
+                            changed = True
+                        else:
+                            new_list.append(item)
+                    p[field] = new_list
+            if changed:
+                f.write_text(json.dumps(arr, ensure_ascii=False), encoding="utf-8")
+        except Exception as e:
+            print(f"R2 migrate fail {f.name}: {e}", flush=True)
+    flag.write_text("1")
+    print("R2 migration: complete", flush=True)
 
 IST = ZoneInfo("Asia/Kolkata")
 SETTINGS = json.loads(Path("settings.json").read_text(encoding="utf-8"))
