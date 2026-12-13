@@ -903,7 +903,7 @@ def main():
     try:
         migrate_products_to_r2()
     except Exception as e:
-    log_err("r2 migration", e)
+        log_err("r2 migration", e)
 
     chat = os.environ.get("TG_ZIP_CHANNEL")
     if not chat:
