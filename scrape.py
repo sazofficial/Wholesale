@@ -27,6 +27,17 @@ def get_r2():
         )
     return _r2
 
+def r2_upload_file(local_path, key, content_type="image/jpeg"):
+    try:
+        get_r2().upload_file(
+            str(local_path), R2_BUCKET, key,
+            ExtraArgs={"ContentType": content_type, "CacheControl": "public, max-age=31536000, immutable"}
+        )
+        return True
+    except Exception as e:
+        print(f"R2 upload failed: {key}: {e}", flush=True)
+        return False
+
 def r2_url(path):
     if not path or path.startswith("http"):
         return path
@@ -179,52 +190,51 @@ PRICE_SIZE = re.compile(
     re.I
 )
 PROMO_TITLE = re.compile(
-    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRODUCT$|^PRICE$|^COLOUR$|^COLOR$|^DETAILS$|^FABRIC$|^DESIGN\s*HIGHLIGHTS$|^SIZE$|^DESCRIPTION$|^PREMIUM\s*COLLECTION$",
+    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRICE$|^COLOUR$|^COLOR$",
     re.I
 )
-BULK_ONLY = re.compile(r"^\s*(?:qty|pcs|pieces)\s*[:.\-]\s*\d+|^\s*\d+\s*pcs?\s+(?:set|only|bulk)|\bbulk\s+only\b|\bMOQ\b|set\s+to\s+set", re.I)
-COLOUR_VAR = re.compile(r"^(colou?rs?|black|white|maroon|red|blue|green|pink|beige|navy|wine|grey|gray)(?:\s*colou?r)?\s*[:\-=@]+\s*(?:₹|rs\.?)?\s*(\d[\d,]{2,6})\s*(?:/-?)?\s*$", re.I)
-SIZE_VAR = re.compile(r"^(?:size\s*[:\-]?\s*(XS|S|M|L|XL|XXL|3XL|4XL|5XL|\d{2})|(XS|S|M|L|XL|XXL|3XL|4XL|5XL))\s*[:\-=@]+\s*(?:₹|rs\.?)?\s*(\d[\d,]{2,6})\s*(?:/-?)?\s*$", re.I)
-NORMAL_SPECIAL = re.compile(r"^(normal|special|regular|plus)(?:\s*size)?\s*[:\-=@]+\s*(?:₹|rs\.?)?\s*(\d[\d,]{2,6})\s*(?:/-?)?\s*$", re.I)
 
-REMOVE_LINE_PATTERNS = [
-    re.compile(r"^\s*(?:NET\s+)?PRICE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?|inr)?\s*\d.*$", re.I),
-    re.compile(r"^\s*(?:NOW\s+)?(?:SINGLE\s+)?(?:NETT?\s+)?RATE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?|inr)?\s*\d.*$", re.I),
-    re.compile(r"^\s*(?:COLOURS?|COLORS?|BLACK|WHITE)\s*[\u2014:.\-]\s*(?:₹|rs\.?)?\s*\d.*$", re.I),
-    re.compile(r"^\s*SHIPPING\s*(?:FREE|EXTRA|FEE|CHARGES?).*$", re.I),
-    re.compile(r"^\s*BRAND(?:\s*NAME)?\s*[:\-].*$", re.I),
-    re.compile(r"^\s*(?:PRODUCT\s+NAME|PRODUCT\s+DETAILS|DETAILS|DESCRIPTION|PRICE\s+DETAILS|SIZE\s+&\s+MEASUREMENTS)\s*:?\s*$", re.I),
-    re.compile(r"^\s*[*_~]*\s*:\s*[*_~]*\s*$"),
-    re.compile(r"9979911034|8401600344|VISIT@VAMIKADESIGN|94084\s*60120", re.I),
-    re.compile(r"WHATSAPP\s+BROADCAST|JOIN\s+OUR|DM\s+FOR|FULL\s+CATALOG|BULK\s+UPDATE|CATALOGUE\s+UPDATE", re.I),
-    re.compile(r"SEND\s+YOUR\s+NAME|SEND\s+YOUR\s+CITY|CONTACT\s+FOR\s+ORDER|LATEST\s+UPDATES", re.I),
-    re.compile(r"color\s*&\s*design\s+variation|photographic\s+lighting|monitor\s+settings", re.I),
-    re.compile(r"NEW\s+ARRIVAL|WINTER\s+EDITION|NEW\s+MODEST\s+DROP|ZOOM\s+HANDWORK|LASER\s+CUTWORK|LAYERED\s+MODEST", re.I),
-    re.compile(r"RESELLERS?\s*&\s*WHOLESALE|LIMITED\s+STOCK|LIMITED\s+PIECES|BEST\s+PRICE\s+DEAL|GUARANTEED\s+CHEAPEST", re.I),
-    re.compile(r"BOOK\s+YOUR|BOOK\s+FAST|READY\s+TO\s+SHIP|READY\s+TO\s+DISPATCH|DM\s+TO\s+PLACE", re.I),
-    re.compile(r"THE\s+LIBAS\s+BURKHA\s+WHOLESALE|THE\s+LIBAS\s+COLLECTION", re.I),
-    re.compile(r"^\s*(?:\d+\s*)?SIZE\s*\d*\s*[\u2014:.\-]\s*(?:₹|rs\.?)?\s*\d.*$", re.I),
-    re.compile(r"^\s*\d+\s*LESS\s*$", re.I),
-    re.compile(r"^\s*NO\s+(?:ANY\s+)?LESS|^\s*NO\s+GST|^\s*FINAL\s+RATE", re.I),
-    re.compile(r"^[*_~]*\s*(?:DETAILS|FABRIC|DESIGN\s*HIGHLIGHTS|SIZE|PRICE|DESCRIPTION|PREMIUM\s*COLLECTION|LUXURY|ELEGANT)\s*:?\s*[*_~]*$", re.I),
-    re.compile(r"^\s*Premium\s+Collection\s*[•·\-].*$", re.I),
-    re.compile(r"^\s*[⸻═━─—–=~•·*\-]+\s*$"),
-]
+PRICE_LINE = re.compile(
+    r"₹|\brs\b\.?\s*\d|\d\s*(?:rs\b|/\s*-)|\bprice\b|\brates?\b"
+    r"|\bsingle\b.*\d{3}|\d{2}\s*size\s*[—–:=\-]+\s*\d{3}"
+    r"|[—–:=@.\-]\s*\d{3,5}\s*(?:only)?\W*$|^\W*\d{3,5}\W*$", re.I)
+JUNK_LINE = re.compile(
+    r"\bshop\s*(?:no\b|\d)|ring\s*road|\bmarket\b|\baddress\b|superhit|\d{10}|\d{5}[\s\-]\d{5}|\+91|https?:|www\.|@|whats\s*app|broadcast|join our|latest updates|send your|contact"
+    r"|libas|wholesale|resell|\bdm\b|book (?:your|now|fast)|order now|place your order|to your collection"
+    r"|limited|\bstock\b|sells? out|best price|cheapest|price drop|\bdeal\b|premium collection"
+    r"|shipping|courier|new\s*arrival|winter edition|new modest drop|\bmoq\b|set to set|\bgst\b"
+    r"|photographic lighting|monitor settings|colou?r\s*&\s*design variation"
+    r"|^\W*(?:brand|d\.?\s*no|code|details|description|product\s*(?:name|details)?)\b\W*(?:[A-Za-z]{0,4}\s?\d+)?\W*$", re.I)
+KEEP_HEADER = re.compile(r"^(?:top|bottom|dupatta|inner|colou?rs?|sizes?|fabric|work)\b[^:]{0,15}:$", re.I)
 
 
 def clean_description(text):
-    if not text:
-        return text
+    """Supplier ka price, promo, number aur brand hatao; baaki product detail waisi hi rakho."""
     out = []
-    for line in text.splitlines():
-        s = EMOJI_RE.sub(" ", line).strip()
-        if not s:
+    for line in (text or "").splitlines():
+        s = EMOJI_RE.sub("", line)
+        s = re.sub(r"[*_~`✦✨•◆★⸻═━]+", " ", s)
+        s = re.sub(r"\s+", " ", s).strip(" |")
+        if not re.search(r"[A-Za-z0-9]", s):
             continue
-        if any(p.search(s) for p in REMOVE_LINE_PATTERNS):
+        if JUNK_LINE.search(s):
+            continue
+        if PRICE_LINE.search(s):
+            if re.search(r"optional.*inner|inner.*(?:optional|available)", s, re.I):
+                out.append("Optional Inner Available")
+            continue
+        s = re.sub(r"\b(?:chanel|fogg|LV)\b(?:[\s\-]*(?:brand|style)\b)?\s*", "", s, flags=re.I)
+        s = re.sub(r"\bpur\b", "Pure", s, flags=re.I)
+        s = re.sub(r"\bmaslin\b", "Muslin", s, flags=re.I)
+        s = re.sub(r"\s+EDIT$", "", s).strip(" -—–")
+        if not s or (s.endswith(":") and not KEEP_HEADER.match(s)):
             continue
         out.append(s)
-    result = "\n".join(out)
-    return re.sub(r"\n{3,}", "\n\n", result).strip()
+    while out and out[-1].endswith(":"):
+        out.pop()
+    return "\n".join(out)
+
+
 def parse_dt(d, t):
     s = re.sub(r"\s+", " ", f"{d} {t}").strip()
     for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%y %H:%M:%S", "%d/%m/%y %H:%M",
@@ -296,20 +306,117 @@ def parse_size(text):
     return sorted(found, key=lambda s: SIZE_ORDER.index(s))
 
 
+# ---------- Variant patterns ----------
+BULK_ONLY = re.compile(r"set\s*to\s*set|(?:full\s*)?set\s*only|only\s*(?:full\s*)?set|no\s*singles?|bulk\s*only|\bMOQ\b", re.I)
+_P = r"\s*[:\-=@]+\s*(?:₹|rs\.?)?\s*(\d[\d,]{2,6})\s*(?:/-?)?\s*$"
+COLOUR_VAR = re.compile(r"^(black|white|colou?rs?|maroon|red|blue|green|pink|beige|navy|wine)(?:\s*colou?r)?" + _P, re.I)
+SIZE_VAR = re.compile(r"^(?:size\s*[:\-]?\s*(XS|S|M|L|XL|XXL|3XL|4XL|5XL|\d{2})|(XS|S|M|L|XL|XXL|3XL|4XL|5XL))" + _P, re.I)
+NORMAL_SPECIAL = re.compile(r"^(normal|special|regular|plus)(?:\s*size)?" + _P, re.I)
+NOT_A_CODE = re.compile(r"rate|price|single|\bpc|piece|only|net|final|amount|cost", re.I)
+IGNORE_CODE = re.compile(r"moq|gst|ship|courier|deliver|shop|pin|less|set|qty|off\b", re.I)
+
+# ---------- Professional name + description (sirf asli details se) ----------
+FABRICS = ["Imported Pashmina", "Imported TikTok", "Imported CEY", "Satin Rayon", "Pure Satin", "TikTok", "CEY", "Pure Lawn", "Lawn Cotton", "Pure Cotton", "Cambric Cotton", "Jam Cotton", "Pure Muslin", "Pure Chiffon",
+           "Pure Georgette", "Faux Georgette", "Chinon Silk", "Chanderi Silk", "Roman Silk", "Tussar Silk", "Russian Silk",
+           "Art Silk", "Lawn", "Cambric", "Cotton", "Muslin", "Chinon", "Chanderi", "Chiffon", "Georgette", "Organza",
+           "Rayon", "Viscose", "Crepe", "Nida", "Velvet", "Pashmina", "Linen", "Jacquard", "Satin", "Silk", "Net", "Khadi"]
+WORKS = [("Diamond Work", r"diamond\s*work"), ("Laser Cutwork", r"laser\s*cut"), ("Chikankari", r"chikan\s*kari"), ("Embroidered", r"embro"), ("Sequence Work", r"sequ[ie]n"),
+         ("Handwork", r"hand\s*work"), ("Mirror Work", r"mirror\s*work"), ("Zari Work", r"\bzari\b"),
+         ("Stone Work", r"stone\s*work"), ("Lace Work", r"\blace\b"),
+         ("Digital Print", r"digital"), ("Printed", r"\bprint")]
+TYPES = [("Abaya", r"abaya|burqa|burkha|naqab"), ("Kaftan", r"kaftaa?n"), ("Co-ord Set", r"cord\s*set|co-?ord"),
+         ("Sharara Suit", r"sharara"), ("Gharara Suit", r"gharara"), ("Lehenga", r"lehe?nga"), ("Saree", r"saree|sari\b"),
+         ("Gown", r"\bgown"), ("Kurti", r"kurti")]
+
+
+def find_fabric(line):
+    for f in FABRICS:
+        if re.search(r"\b" + f.replace(" ", r"\s*") + r"\b", line, re.I):
+            return f
+    return None
+
+
+def product_parts(text):
+    parts, label = {}, None
+    for line in (text or "").splitlines():
+        line = line.replace("*", "").replace("_", "")
+        m = re.search(r"\b(top|kurta|kurti|bottom|salwar|pant|dupatta|duppata|inner|fabric)\b", line, re.I)
+        if m:
+            w = m.group(1).lower()
+            label = {"kurta": "Top", "kurti": "Top", "salwar": "Bottom", "pant": "Bottom",
+                     "duppata": "Dupatta", "fabric": "Fabric"}.get(w, w.title())
+        f = find_fabric(line)
+        if f and label:
+            parts.setdefault(label, f)
+            label = None
+        elif f:
+            parts.setdefault("Fabric", f)
+    return parts
+
+
+def design_no(p):
+    src = f"{p.get('raw') or p.get('title') or ''}\n{p.get('text') or ''}"
+    m = re.search(r"\b(?:d\.?\s*no|code)\b\.?\s*[:\-]*\s*([A-Za-z]{0,4}[\- ]?\d{1,6})", src, re.I)
+    if m:
+        return "D.No " + m.group(1).strip().upper()
+    return "Design " + p["id"][-4:].upper()
+
+
+def polish(p):
+    """Store wala data waisa hi rehta hai; sirf site par saaf naam aur description jata hai."""
+    original = p.get("raw") or p.get("title") or ""
+    if PRICE_LINE.search(original) and not re.search(r"d\.?\s*no", original, re.I):
+        original = ""
+    detail = clean_description(p.get("text") or "")
+    both = clean_description(original) + "\n" + detail
+    parts = product_parts(both)
+    works = [n for n, rx in WORKS if re.search(rx, both, re.I)]
+    if "Digital Print" in works and "Printed" in works:
+        works.remove("Printed")
+    kind = next((n for n, rx in TYPES if re.search(rx, both, re.I)), None)
+    if p.get("source") == "burkha" and kind not in ("Abaya", "Kaftan"):
+        kind = "Abaya"
+    kind = kind or "Salwar Suit"
+    extras = [x for x in ("Belt", "Hijab") if re.search(r"\b" + x + r"\b", both, re.I)]
+    if kind == "Abaya" and extras:
+        kind_name = kind + " with " + " & ".join(extras)
+    else:
+        kind_name = kind
+    main = parts.get("Top") or parts.get("Fabric") or ""
+    name = " ".join(x for x in (main, works[0] if works else "", kind_name) if x)
+    code = (p.get("variant") or "").strip()
+    extra = f" ({code})" if code and not code.isdigit() else ""
+    num = f"D.No {code}" if code.isdigit() else design_no(p)
+    title = f"{name}{extra} - {num}"
+    text = detail or f"Elegant {name.lower()}."
+    cat = detect_category(f"{kind} {title}", detail, p.get("sizes"))
+    if p.get("source") == "burkha":
+        cat = "Abaya"
+    q = dict(p)
+    q.update({"title": title, "raw": title, "text": text, "category": cat,
+              "options": [], "size_options": []})
+    q.pop("variant", None)
+    return q
+
+
 def make_product(text, sender):
     """Return (list_of_products, error). Har variant (jaise 246 :- 1750/-) ek alag product banta hai."""
     raw_lines = [x.strip() for x in text.splitlines()]
     variants = []
     for l in raw_lines:
         mv = VARIANT_RE.match(l.replace("*", "").strip())
-        if mv and not LABEL_BOLD.match(mv.group(1).strip()):
+        if mv and not LABEL_BOLD.match(mv.group(1).strip()) and not IGNORE_CODE.search(mv.group(1)):
             variants.append((mv.group(1).strip(), int(mv.group(2))))
     price_text = EMOJI_RE.sub(" ", text)
     single = (PRICE_NOW.search(price_text) or PRICE_SGL.search(price_text)
               or RATE_RE.search(price_text) or PRICE_EXPLICIT.search(price_text)
               or PRICE_SIZE.search(price_text))
+    generic = [p for c, p in variants if NOT_A_CODE.search(c)]
+    variants = [(c, p) for c, p in variants if not NOT_A_CODE.search(c)]
     if not variants and single:
         variants = [(None, int(single.group(1).replace(",", "")))]
+    if not variants and generic:
+        variants = [(None, generic[0])]
     variants = [(c, p) for c, p in variants if 10 <= p <= 500000]
     is_inquiry = False
     if not variants:
@@ -328,32 +435,14 @@ def make_product(text, sender):
                 name = name or c
     if not name:
         for l in lines_of(text):
-            c = clean_line(l)
-            if not c:
-                continue
-            if HDR_RE.match(c) or SIZE_LINE.match(c) or ":" in c or len(c) > 150 or len(c) < 4:
-                continue
-            if MARKETING.search(c) or PROMO_TITLE.search(c) or BLOCK_LINE.search(c):
+            c = l.strip()
+            if HDR_RE.match(c) or SIZE_LINE.match(c) or ":" in c or len(c) > 80 or len(c) < 4 or MARKETING.search(c):
                 continue
             name = c
             break
     if not name:
         return None, "naam nahi"
-    desc = []
-    for l in lines_of(text):
-        c = EMOJI_RE.sub("", l).replace("*", "").replace("_", "").strip()
-        if not c or c == name:
-            continue
-        if any(p.search(c) for p in REMOVE_LINE_PATTERNS):
-            continue
-        if HDR_RE.match(c) or MARKETING.search(c):
-            continue
-        if re.fullmatch(r"(3XL|4XL|5XL|XXL|XL|XS|S|M|L)\s*\(\s*\d{2,3}\s*\)", c, re.I):
-            continue
-        if PRICE_NOW.search(c) or PRICE_SGL.search(c) or VARIANT_RE.match(c):
-            continue
-        desc.append(c)
-    desc_txt = "\n".join(desc)[:1500]
+    desc_txt = clean_description(STRIKE_RE.sub("", text))[:1500]
     sizes = [SIZE_ALIAS.get(z, z) for z in parse_size(text)]
     if dno and name and "D" not in name.upper().split():
         name = f"{name} D.NO {dno.group(1).strip()}"[:140]
@@ -378,22 +467,17 @@ def make_product(text, sender):
             ns_opts.append({"label": mn.group(1).strip().title(), "price": int(mn.group(2).replace(",", ""))})
             continue
     out = []
-    if len(ns_opts) >= 2:
-        for opt in ns_opts:
-            title = f"{name} - {opt['label']}"
-            out.append({"name": title[:140], "price": opt["price"], "sizes": sizes,
-                        "description": desc_txt, "code": opt["label"], "inquiry": False,
-                        "options": [], "size_options": [], "is_bulk": is_bulk})
-    else:
-        for code, price in variants:
-            title = name if code is None else f"{name} - {code}"
-            use_opts = (code is None and len(colour_opts) >= 2)
-            use_sopts = (code is None and len(size_opts) >= 2)
-            out.append({"name": title[:140], "price": price, "sizes": sizes,
-                        "description": desc_txt, "code": code or "", "inquiry": is_inquiry,
-                        "options": colour_opts if use_opts else [],
-                        "size_options": size_opts if use_sopts else [],
-                        "is_bulk": is_bulk})
+    extra = ([(o["label"], o["price"]) for o in ns_opts] if len(ns_opts) >= 2 else
+             [(o["label"], o["price"]) for o in colour_opts] if len(colour_opts) >= 2 else
+             [(f"Size {o['label'].upper()}", o["price"]) for o in size_opts] if len(size_opts) >= 2 else [])
+    if extra and all(c is None for c, _ in variants):
+        variants, is_inquiry = extra, False
+    for code, price in variants:
+        title = name if code is None else f"{name} - {code}"
+        psizes = [code[5:]] if code and code.startswith("Size ") and code[5:] in SIZE_ORDER else sizes
+        out.append({"name": title[:140], "price": price, "sizes": psizes,
+                    "description": desc_txt, "code": code or "", "inquiry": is_inquiry,
+                    "options": [], "size_options": [], "is_bulk": is_bulk})
     return out, None
 def margin_for(w):
     for s in SLABS:
@@ -503,7 +587,7 @@ def build(msgs, index, now, source=""):
             "id": pid, "title": prod["name"], "raw": prod["name"], "text": cleaned_desc,
             "price": final_price, "inquiry": is_inq, "date": it["time"].isoformat(), "category": cat, "crop": "",
             "images": images, "videos": videos, "sizes": prod["sizes"], "source": source,
-            "options": prod.get("options", []), "size_options": prod.get("size_options", []),
+            "variant": prod.get("code", ""), "options": prod.get("options", []), "size_options": prod.get("size_options", []),
             "is_bulk": prod.get("is_bulk", False), "_key": norm_key(prod)})
     return [v[1] for v in best_map.values()], skipped
 
@@ -570,15 +654,14 @@ def process_zip(zip_path, now, tag):
 
 def detect_category(title, text, sizes):
     t = (title + " " + (text or "")).lower()
+    if re.search(r"abaya|burqa|burkha|kaftaa?n|naqab|hijab", t): return "Abaya"
+    if re.search(r"\bkids?\b|\bboys?\b|\bgirls?\b|baby\s*(?:frock|wear|dress)", t): return "Kids Wear"
     if re.search(r"cord\s*set|co-?ord", t): return "Premium Cord Set"
     if re.search(r"sharara|gharara", t): return "Sharara & Gharara"
     if re.search(r"kurti", t): return "Kurtis"
-    if re.search(r"kids|baby|boy\s+|girl\s+", t): return "Kids Wear"
-    if re.search(r"abaya|burqa|burkha|kaftaan|kaftan|naqab|hijab|modest", t): return "Abaya"
-    if re.search(r"salwar|kameez|suit|pakistani", t): return "Salwar Kameez"
-    if re.search(r"party|wedding|bridal", t): return "Salwar Kameez"
-    if not sizes: return "Salwar Kameez"
-    return "Other"
+    if re.search(r"un\s*-?\s*stitch", t): return "Unstitched"
+    if re.search(r"party|wedding|bridal", t): return "Party Wear"
+    return "Salwar Kameez"
 def _libas_get(url, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": "SAZ-Sync/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -897,7 +980,7 @@ def publish(st, now):
     libas.sort(key=lambda p: p["date"], reverse=True)
     other.sort(key=lambda p: p["date"], reverse=True)
     products = libas[:top_n] + other + libas[top_n:]
-    write_site(products, now)
+    write_site([polish(p) for p in products], now)
     used = set()
     for p in products:
         used.update(p["images"])
@@ -1003,4 +1086,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
