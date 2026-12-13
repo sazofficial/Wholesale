@@ -190,7 +190,7 @@ PRICE_SIZE = re.compile(
     re.I
 )
 PROMO_TITLE = re.compile(
-    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRICE$|^COLOUR$|^COLOR$",
+    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRODUCT$|^PRICE$|^COLOUR$|^COLOR$|^DETAILS$|^FABRIC$|^DESIGN\s*HIGHLIGHTS$|^SIZE$|^DESCRIPTION$|^PREMIUM\s*COLLECTION$",
     re.I
 )
 
@@ -213,6 +213,9 @@ REMOVE_LINE_PATTERNS = [
     re.compile(r"^\s*(?:\d+\s*)?SIZE\s*\d*\s*[\u2014:.\-]\s*(?:₹|rs\.?)?\s*\d.*$", re.I),
     re.compile(r"^\s*\d+\s*LESS\s*$", re.I),
     re.compile(r"^\s*NO\s+(?:ANY\s+)?LESS|^\s*NO\s+GST|^\s*FINAL\s+RATE", re.I),
+    re.compile(r"^[*_~]*\s*(?:DETAILS|FABRIC|DESIGN\s*HIGHLIGHTS|SIZE|PRICE|DESCRIPTION|PREMIUM\s*COLLECTION|LUXURY|ELEGANT)\s*:?\s*[*_~]*$", re.I),
+    re.compile(r"^\s*Premium\s+Collection\s*[•·\-].*$", re.I),
+    re.compile(r"^\s*[⸻═━─—–=~•·*\-]+\s*$", re.I),
 ]
 
 
@@ -221,16 +224,14 @@ def clean_description(text):
         return text
     out = []
     for line in text.splitlines():
-        s = line.strip()
+        s = EMOJI_RE.sub(" ", line).strip()
         if not s:
             continue
         if any(p.search(s) for p in REMOVE_LINE_PATTERNS):
             continue
-        out.append(line)
+        out.append(s)
     result = "\n".join(out)
     return re.sub(r"\n{3,}", "\n\n", result).strip()
-
-
 def parse_dt(d, t):
     s = re.sub(r"\s+", " ", f"{d} {t}").strip()
     for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%y %H:%M:%S", "%d/%m/%y %H:%M",
@@ -334,8 +335,12 @@ def make_product(text, sender):
                 name = name or c
     if not name:
         for l in lines_of(text):
-            c = l.strip()
-            if HDR_RE.match(c) or SIZE_LINE.match(c) or ":" in c or len(c) > 80 or len(c) < 4 or MARKETING.search(c):
+            c = clean_line(l)
+            if not c:
+                continue
+            if HDR_RE.match(c) or SIZE_LINE.match(c) or ":" in c or len(c) > 150 or len(c) < 4:
+                continue
+            if MARKETING.search(c) or PROMO_TITLE.search(c) or BLOCK_LINE.search(c):
                 continue
             name = c
             break
@@ -343,14 +348,19 @@ def make_product(text, sender):
         return None, "naam nahi"
     desc = []
     for l in lines_of(text):
-        if l == name or HDR_RE.match(l) or MARKETING.search(l):
+        c = EMOJI_RE.sub("", l).replace("*", "").replace("_", "").strip()
+        if not c or c == name:
             continue
-        if re.fullmatch(r"(3XL|4XL|5XL|XXL|XL|XS|S|M|L)\s*\(\s*\d{2,3}\s*\)", l.strip(), re.I):
+        if any(p.search(c) for p in REMOVE_LINE_PATTERNS):
             continue
-        if PRICE_NOW.search(l) or PRICE_SGL.search(l) or VARIANT_RE.match(l.replace("*", "").strip()):
+        if HDR_RE.match(c) or MARKETING.search(c):
             continue
-        desc.append(l)
-    desc_txt = "\n".join(desc)[:1000]
+        if re.fullmatch(r"(3XL|4XL|5XL|XXL|XL|XS|S|M|L)\s*\(\s*\d{2,3}\s*\)", c, re.I):
+            continue
+        if PRICE_NOW.search(c) or PRICE_SGL.search(c) or VARIANT_RE.match(c):
+            continue
+        desc.append(c)
+    desc_txt = "\n".join(desc)[:1500]
     sizes = [SIZE_ALIAS.get(z, z) for z in parse_size(text)]
     if dno and name and "D" not in name.upper().split():
         name = f"{name} D.NO {dno.group(1).strip()}"[:140]
@@ -1000,3 +1010,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
