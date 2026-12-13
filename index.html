@@ -91,7 +91,7 @@ header{background:rgba(10,10,10,.92);backdrop-filter:blur(16px);-webkit-backdrop
 @keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 
 /* ========== SECTIONS ========== */
-.section{padding:72px 0 40px}
+.section{padding-top:72px;padding-bottom:40px}
 .sec-hd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:32px;flex-wrap:wrap}
 .sec-title{font-family:var(--font-serif);font-size:clamp(28px,4.5vw,44px);font-weight:600;color:var(--text);margin:0;letter-spacing:-.01em;line-height:1.1}
 .sec-sub{font-size:12px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-left:14px;font-weight:500}
@@ -887,7 +887,7 @@ function showProduct(p){
     '</div>'+
     '</div></div>'+
     (SIM.length?'<h2 class="sh">You may also like</h2><div id="grid2">'+simH+'</div>':"")+'</div>'+
-  '<div class="bar"><div><div class="bp" id="bprice">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+(p.inq||p.price===0?'<button type="button" class="btn" onclick="waInq(event,\''+p.id+'\')" style="background:var(--wa);color:#fff">Inquiry</button>':'<button type="button" class="btn btn2" onclick="addCart()">Add to Cart</button>')+'</div></div>';
+  '<div class="bar"><div><div class="bp" id="bprice">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+(p.inq||p.price===0?'<button type="button" class="btn" onclick="waInq(event,\''+p.id+'\')" style="background:var(--wa);color:#fff">Inquiry</button>':'<button type="button" class="btn btn2" onclick="addCart()">Add to Cart</button>'+waBtn(p,"wab-s"))+'</div></div>';
 show("product");
   document.title=p.title+" | "+C.shop_name;
   var car=$("car");
