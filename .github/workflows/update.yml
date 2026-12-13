@@ -2,6 +2,8 @@ name: Build wholesale site
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '30 22 * * 0'
 
 permissions:
   contents: read
