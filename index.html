@@ -372,6 +372,14 @@ a.ft-a:hover{color:var(--gold)}
 .acc p{margin:0 0 16px;font-size:13.5px;color:var(--text-2);line-height:1.75}
 .acc .desc{margin:0 0 16px}
 .sh{text-align:center;font-size:clamp(26px,4vw,34px);margin:64px 0 20px}
+.vbox{margin:16px 0}
+.vlab{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+.vsel{width:100%;padding:14px 16px;border:1px solid var(--gold);border-radius:6px;background:var(--surface);color:var(--text);font-size:15px;font-family:inherit;cursor:pointer;outline:none}
+.vsel:focus{box-shadow:0 0 0 3px rgba(212,175,55,.15)}
+.bulk-badge{display:inline-block;background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.4);color:var(--green);font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:5px 12px;border-radius:3px;margin:0 0 14px}
+.cp.inquiry-btn{display:block;width:100%;background:var(--wa);color:#fff;border:0;border-radius:4px;padding:8px 10px;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;margin-top:8px;-webkit-text-fill-color:#fff}
+.cp.inquiry-btn:hover{transform:translateY(-1px)}
+.cp .from{font-size:11px;font-weight:500;-webkit-text-fill-color:var(--muted);font-family:var(--font-sans)}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -596,7 +604,6 @@ a.ft-a:hover{color:var(--gold)}
     <div class="pays"><span>UPI</span><span>COD</span><span>Card</span></div>
   </div>
 </footer>
-
 <script>
 /* ===== SAZ CONFIG ===== */
 var C={shop_name:"SAZ",whatsapp:"919712236376",order_url:""}; /* order_url: yahan Apps Script /exec URL bhi daal sakte ho */
@@ -624,7 +631,7 @@ function norm(r,i){
   var d=r.date||r.ts||r.time||r.created||r.d||0;
   if(typeof d==="string"&&/^\d+(\.\d+)?$/.test(d))d=+d;
   if(typeof d==="number"){if(d>1e8&&d<1e12)d*=1000}else d=Date.parse(d)||0;
-  return {id:String(r.id||r.pid||r.i||("i"+i)),title:String(r.title||r.name||r.t||"New Arrival").trim(),price:pr,category:String(r.category||r.cat||r.c||""),sizes:sz,images:im.length?im:[PH],videos:vd,text:String(r.text||r.description||r.desc||r.k||"").trim(),date:d,full:false,idx:i,src:String(r.src||r.source||"")};
+  return {id:String(r.id||r.pid||r.i||("i"+i)),title:String(r.title||r.name||r.t||"New Arrival").trim(),price:pr,category:String(r.category||r.cat||r.c||""),sizes:sz,images:im.length?im:[PH],videos:vd,text:String(r.text||r.description||r.desc||r.k||"").trim(),date:d,full:false,idx:i,src:String(r.src||r.source||""),rk:(r.r!=null?Number(r.r):i),inq:!!r.inq,opts:r.opts||[],sopts:r.sopts||[],bulk:!!r.bulk};
 }
 function loadDetail(p){
   if(p.full)return Promise.resolve();p.full=true;
@@ -673,7 +680,11 @@ function card(p){
   return '<a class="card" href="#p/'+id+'"><div class="im"><img loading="lazy" decoding="async" src="'+esc(p.images[0])+'" alt="" onerror="this.style.opacity=0">'+(p.src==="libas"?'<span class="cbadge sale">Sale</span>':(p.src==="libas"?'<span class="cbadge sale">Sale</span>':'<span class="cbadge">New</span>'))+
   '<button type="button" class="wish'+(w?' on':'')+'" data-id="'+id+'" aria-label="Wishlist" onclick="return wl(event,this.dataset.id)"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></button>'+
   '<span class="cwa" role="button" aria-label="WhatsApp" data-id="'+id+'" onclick="return waGo(event,this.dataset.id)">'+WAI+'</span></div>'+
-  '<div class="cb"><div class="ct">'+esc(p.title)+'</div><div class="cp">'+inr(p.price)+'<small>COD</small></div></div></a>';
+  '<div class="cb"><div class="ct">'+esc(p.title)+'</div>'+(
+    p.inq||p.price===0
+      ? '<button type="button" class="cp inquiry-btn" onclick="event.preventDefault();event.stopPropagation();waInq(event,\''+p.id+'\')">Inquiry on WhatsApp</button>'
+      : '<div class="cp">'+(p.opts&&p.opts.length?'<span class="from">From </span>':'')+inr(p.opts&&p.opts.length?Math.min.apply(null,p.opts.map(function(o){return o.price})):p.price)+'<small>COD</small></div>'
+  )+'</div></a>';
 }
 function cats(){var m={};P.forEach(function(p){if(p.category)m[p.category]=(m[p.category]||0)+1});return Object.keys(m).sort(function(a,b){return m[b]-m[a]})}
 function matchCat(c){
@@ -692,7 +703,11 @@ function apply(){
     if(q&&(p.title+" "+p.category+" "+p.text).toLowerCase().indexOf(q)<0)return false;
     return true;
   });
-  FIL.sort(function(a,b){return so==="l"?a.price-b.price:so==="h"?b.price-a.price:(b.date-a.date||a.idx-b.idx)});
+  FIL.sort(function(a,b){
+    if(so==="l")return (a.price||999999)-(b.price||999999);
+    if(so==="h")return (b.price||0)-(a.price||0);
+    return (a.rk||0)-(b.rk||0)||(b.date-a.date);
+  });
   PAGE=1;renderGrid();
 }
 function renderGrid(){
@@ -828,16 +843,22 @@ function showProduct(p){
     '<div class="info">'+
     (p.category?'<div class="cchip">'+esc(p.category)+'</div>':"")+
     '<h1>'+esc(p.title)+'</h1>'+
-    '<div class="prow"><div><div class="price">'+inr(p.price)+'</div><div class="ptax">Free delivery &bull; Pay on delivery</div></div>'+shareBtn()+'</div>'+
+    '<div class="prow"><div><div class="price" id="dprice">'+inr(p.price)+'</div><div class="ptax">Free delivery &bull; Pay on delivery</div></div>'+shareBtn()+'</div>'+
+    (p.bulk?'<div class="bulk-badge">Bulk Only</div>':'')+
     '<div class="trust">'+
       '<div><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg><b>Free COD</b><span>Pay on arrival</span></div>'+
       '<div><svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/></svg><b>Quality Checked</b><span>Before dispatch</span></div>'+
       '<div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>4-7 Days</b><span>All India</span></div>'+
     '</div>'+
     szHtml(p)+
+    (p.opts&&p.opts.length?'<div class="vbox"><label class="vlab">Colour</label><select id="vsel" onchange="vChg(this)" class="vsel">'+p.opts.map(function(o,i){return '<option value="'+i+'" data-price="'+o.price+'">'+esc(o.label)+' — '+inr(o.price)+'</option>'}).join('')+'</select></div>':'')+
+    (p.sopts&&p.sopts.length?'<div class="vbox"><label class="vlab">Size</label><select id="ssel" onchange="sChg(this)" class="vsel">'+p.sopts.map(function(o,i){return '<option value="'+i+'" data-price="'+o.price+'" data-label="'+esc(o.label)+'">Size '+esc(o.label)+' — '+inr(o.price)+'</option>'}).join('')+'</select></div>':'')+
     '<div class="pq"><span>Quantity</span><div class="qty"><button type="button" onclick="pqChg(-1)" aria-label="Decrease">&minus;</button><span id="pq">'+QTY+'</span><button type="button" onclick="pqChg(1)" aria-label="Increase">+</button></div></div>'+
     '<div class="pn"><label for="pn">Order note (optional)</label><input id="pn" placeholder="Size, colour, etc."></div>'+
-    '<div class="bx inl" style="margin-top:18px"><button type="button" class="btn btn2" onclick="addCart()">Add to Cart</button><a class="btn" href="#c/'+p.id+'">Buy Now</a>'+waBtn(p,"")+'</div>'+
+    (p.inq||p.price===0
+      ? '<div class="bx inl" style="margin-top:18px"><button type="button" class="btn" onclick="waInq(event,\''+p.id+'\')" style="background:var(--wa);color:#fff;width:100%">Inquiry on WhatsApp</button></div>'
+      : '<div class="bx inl" style="margin-top:18px"><button type="button" class="btn btn2" onclick="addCart()">Add to Cart</button><a class="btn" href="#c/'+p.id+'">Buy Now</a>'+waBtn(p,"")+'</div>'
+    )+
     '<div class="acc">'+
       (p.text?'<details open><summary>Product Details</summary><div class="desc">'+esc(p.text)+'</div></details>':"")+
       '<details><summary>Shipping &amp; Delivery</summary><p>'+POL.shipping[1]+'</p></details>'+
@@ -845,7 +866,7 @@ function showProduct(p){
     '</div>'+
     '</div></div>'+
     (SIM.length?'<h2 class="sh">You may also like</h2><div id="grid2">'+simH+'</div>':"")+'</div>'+
-  '<div class="bar"><div><div class="bp">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+waBtn(p,"wab-s")+'<button type="button" class="btn btn2" onclick="addCart()">Add</button><a class="btn" href="#c/'+p.id+'">Buy</a></div></div>';
+  '<div class="bar"><div><div class="bp" id="bprice">'+inr(p.price)+'</div><div class="bs">COD Available</div></div><div class="bact">'+(p.inq||p.price===0?'<button type="button" class="btn" onclick="waInq(event,\''+p.id+'\')" style="background:var(--wa);color:#fff">Inquiry</button>':'<button type="button" class="btn btn2" onclick="addCart()">Add</button><a class="btn" href="#c/'+p.id+'">Buy</a>')+'</div></div>';
 show("product");
   document.title=p.title+" | "+C.shop_name;
   var car=$("car");
@@ -854,6 +875,34 @@ show("product");
   if(g2)g2.addEventListener("scroll",function(){if(g2.scrollLeft+g2.clientWidth>=g2.scrollWidth-200)loadSim()},{passive:true});
 }
 function waGo(e,id){e.preventDefault();e.stopPropagation();var p=find(id);if(p)window.open(waLink(p),"_blank","noopener");return false}
+
+function waInq(e,id){
+  e.preventDefault();e.stopPropagation();
+  var p=find(id);if(!p)return;
+  var u=location.origin+location.pathname+"#p/"+p.id;
+  var m="Hello "+C.shop_name+" \uD83D\uDC4B\nI'm interested in this product:\n\n*"+p.title+"*\n\nProduct: "+u+"\n\nPlease share the price and availability.";
+  window.open("https://wa.me/"+C.whatsapp+"?text="+encodeURIComponent(m),"_blank");
+}
+
+function vChg(sel){
+  if(!CUR)return;
+  var o=CUR.opts[parseInt(sel.value)];
+  if(!o)return;
+  var sz=CUR.sopts&&CUR.sopts.length?CUR.sopts[parseInt($("ssel")?$("ssel").value:0)]:null;
+  var finalPrice=o.price+(sz?sz.price-CUR.price:0);
+  if(!sz)finalPrice=o.price;
+  var pe=$("dprice");if(pe)pe.textContent=inr(finalPrice);
+  var bp=$("bprice");if(bp)bp.textContent=inr(finalPrice);
+}
+
+function sChg(sel){
+  if(!CUR)return;
+  var o=CUR.sopts[parseInt(sel.value)];
+  if(!o)return;
+  var pe=$("dprice");if(pe)pe.textContent=inr(o.price);
+  var bp=$("bprice");if(bp)bp.textContent=inr(o.price);
+  SZ=o.label;
+}
 function wl(e,id){
   e.preventDefault();e.stopPropagation();var i=WL.indexOf(id);
   if(i<0){WL.push(id);toast("Added to wishlist")}else WL.splice(i,1);
@@ -1008,7 +1057,7 @@ function init(){
   var fb=$("ft-bot");if(fb&&fb.firstChild)fb.firstChild.nodeValue=fb.firstChild.nodeValue.replace(/20\d\d/,new Date().getFullYear());
   window.addEventListener("hashchange",function(){NAV++;route()});
   loadCfg().then(function(){setWA();return loadData()}).then(function(a){
-    P=a.filter(function(r){return r&&typeof r==="object"}).map(norm).filter(function(p){return p.price>0});
+    P=a.filter(function(r){return r&&typeof r==="object"}).map(norm).filter(function(p){return p.price>0||p.inq});
     CART=CART.filter(function(x){return x&&x.id&&x.q>0});
     renderHome();route();
   }).catch(function(){
@@ -1021,3 +1070,4 @@ init();
 </script>
 </body>
   </html>
+  
