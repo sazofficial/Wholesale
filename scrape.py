@@ -232,7 +232,6 @@ def clean_description(text):
 
 
 def parse_dt(d, t):
-def parse_dt(d, t):
     s = re.sub(r"\s+", " ", f"{d} {t}").strip()
     for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%y %H:%M:%S", "%d/%m/%y %H:%M",
                 "%m/%d/%y %I:%M %p", "%m/%d/%y %I:%M:%S %p", "%m/%d/%Y %I:%M %p", "%m/%d/%Y %H:%M", "%m/%d/%y %H:%M"):
