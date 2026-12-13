@@ -195,19 +195,24 @@ PROMO_TITLE = re.compile(
 )
 
 REMOVE_LINE_PATTERNS = [
-    re.compile(r"^\s*PRICE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?|inr)?\s*\d", re.I),
-    re.compile(r"^\s*RATE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?)?\s*\d", re.I),
-    re.compile(r"^\s*(?:COLOUR|COLOR|BLACK|WHITE)\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?)?\s*\d", re.I),
-    re.compile(r"^\s*SHIPPING\s*(?:FREE|FEE)\s*$", re.I),
-    re.compile(r"^\s*BRAND(?:\s*NAME)?\s*[:\-]", re.I),
-    re.compile(r"9979911034|8401600344|VISIT@VAMIKADESIGN", re.I),
-    re.compile(r"WHATSAPP BROADCAST|JOIN OUR|DM FOR|FULL CATALOGUE|BULK UPDATE|CATALOGUE UPDATE", re.I),
-    re.compile(r"SEND YOUR NAME|SEND YOUR CITY|CONTACT FOR ORDER|LATEST UPDATES", re.I),
-    re.compile(r"color\s*&\s*design variation|photographic lighting|monitor settings", re.I),
-    re.compile(r"^\s*(?:\d+\s*)?SIZE\s*\d*\s*[:.\-\u2014\u2013]\s*(?:₹|rs\.?)?\s*\d", re.I),
-    re.compile(r"^\s*SINGLE\s*(?:PC|PIECE)?\s*(?:PRICE)?\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?)?\s*\d", re.I),
-    re.compile(r"^\s*PASHMINA\s+SET.*?\d{3,}", re.I),
-    re.compile(r"THE LIBAS BURKHA WHOLESALE", re.I),
+    re.compile(r"^\s*(?:NET\s+)?PRICE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?|inr)?\s*\d.*$", re.I),
+    re.compile(r"^\s*(?:NOW\s+)?(?:SINGLE\s+)?(?:NETT?\s+)?RATE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?|inr)?\s*\d.*$", re.I),
+    re.compile(r"^\s*(?:COLOURS?|COLORS?|BLACK|WHITE)\s*[\u2014:.\-]\s*(?:₹|rs\.?)?\s*\d.*$", re.I),
+    re.compile(r"^\s*SHIPPING\s*(?:FREE|EXTRA|FEE|CHARGES?).*$", re.I),
+    re.compile(r"^\s*BRAND(?:\s*NAME)?\s*[:\-].*$", re.I),
+    re.compile(r"^\s*(?:PRODUCT\s+NAME|PRODUCT\s+DETAILS|DETAILS|DESCRIPTION|PRICE\s+DETAILS|SIZE\s+&\s+MEASUREMENTS)\s*:?\s*$", re.I),
+    re.compile(r"^\s*[*_~]*\s*:\s*[*_~]*\s*$"),
+    re.compile(r"9979911034|8401600344|VISIT@VAMIKADESIGN|94084\s*60120", re.I),
+    re.compile(r"WHATSAPP\s+BROADCAST|JOIN\s+OUR|DM\s+FOR|FULL\s+CATALOG|BULK\s+UPDATE|CATALOGUE\s+UPDATE", re.I),
+    re.compile(r"SEND\s+YOUR\s+NAME|SEND\s+YOUR\s+CITY|CONTACT\s+FOR\s+ORDER|LATEST\s+UPDATES", re.I),
+    re.compile(r"color\s*&\s*design\s+variation|photographic\s+lighting|monitor\s+settings", re.I),
+    re.compile(r"NEW\s+ARRIVAL|WINTER\s+EDITION|NEW\s+MODEST\s+DROP|ZOOM\s+HANDWORK|LASER\s+CUTWORK|LAYERED\s+MODEST", re.I),
+    re.compile(r"RESELLERS?\s*&\s*WHOLESALE|LIMITED\s+STOCK|LIMITED\s+PIECES|BEST\s+PRICE\s+DEAL|GUARANTEED\s+CHEAPEST", re.I),
+    re.compile(r"BOOK\s+YOUR|BOOK\s+FAST|READY\s+TO\s+SHIP|READY\s+TO\s+DISPATCH|DM\s+TO\s+PLACE", re.I),
+    re.compile(r"THE\s+LIBAS\s+BURKHA\s+WHOLESALE|THE\s+LIBAS\s+COLLECTION", re.I),
+    re.compile(r"^\s*(?:\d+\s*)?SIZE\s*\d*\s*[\u2014:.\-]\s*(?:₹|rs\.?)?\s*\d.*$", re.I),
+    re.compile(r"^\s*\d+\s*LESS\s*$", re.I),
+    re.compile(r"^\s*NO\s+(?:ANY\s+)?LESS|^\s*NO\s+GST|^\s*FINAL\s+RATE", re.I),
 ]
 
 
@@ -222,9 +227,11 @@ def clean_description(text):
         if any(p.search(s) for p in REMOVE_LINE_PATTERNS):
             continue
         out.append(line)
-    return "\n".join(out)
+    result = "\n".join(out)
+    return re.sub(r"\n{3,}", "\n\n", result).strip()
 
 
+def parse_dt(d, t):
 def parse_dt(d, t):
     s = re.sub(r"\s+", " ", f"{d} {t}").strip()
     for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%y %H:%M:%S", "%d/%m/%y %H:%M",
@@ -348,11 +355,43 @@ def make_product(text, sender):
     sizes = [SIZE_ALIAS.get(z, z) for z in parse_size(text)]
     if dno and name and "D" not in name.upper().split():
         name = f"{name} D.NO {dno.group(1).strip()}"[:140]
+    colour_opts = []
+    size_opts = []
+    ns_opts = []
+    is_bulk = bool(BULK_ONLY.search(text))
+    for l in raw_lines:
+        clean = EMOJI_RE.sub("", l).replace("*", "").strip()
+        if not clean:
+            continue
+        mv = COLOUR_VAR.match(clean)
+        if mv and 10 <= int(mv.group(2).replace(",", "")) <= 500000:
+            colour_opts.append({"label": mv.group(1).strip().title(), "price": int(mv.group(2).replace(",", ""))})
+            continue
+        ms = SIZE_VAR.match(clean)
+        if ms and 10 <= int(ms.group(3).replace(",", "")) <= 500000:
+            size_opts.append({"label": (ms.group(1) or ms.group(2)), "price": int(ms.group(3).replace(",", ""))})
+            continue
+        mn = NORMAL_SPECIAL.match(clean)
+        if mn and 10 <= int(mn.group(2).replace(",", "")) <= 500000:
+            ns_opts.append({"label": mn.group(1).strip().title(), "price": int(mn.group(2).replace(",", ""))})
+            continue
     out = []
-    for code, price in variants:
-        title = name if code is None else f"{name} - {code}"
-        out.append({"name": title[:140], "price": price, "sizes": sizes,
-                    "description": desc_txt, "code": code or "", "inquiry": is_inquiry})
+    if len(ns_opts) >= 2:
+        for opt in ns_opts:
+            title = f"{name} - {opt['label']}"
+            out.append({"name": title[:140], "price": opt["price"], "sizes": sizes,
+                        "description": desc_txt, "code": opt["label"], "inquiry": False,
+                        "options": [], "size_options": [], "is_bulk": is_bulk})
+    else:
+        for code, price in variants:
+            title = name if code is None else f"{name} - {code}"
+            use_opts = (code is None and len(colour_opts) >= 2)
+            use_sopts = (code is None and len(size_opts) >= 2)
+            out.append({"name": title[:140], "price": price, "sizes": sizes,
+                        "description": desc_txt, "code": code or "", "inquiry": is_inquiry,
+                        "options": colour_opts if use_opts else [],
+                        "size_options": size_opts if use_sopts else [],
+                        "is_bulk": is_bulk})
     return out, None
 def margin_for(w):
     for s in SLABS:
@@ -457,10 +496,13 @@ def build(msgs, index, now, source=""):
         cat = detect_category(prod["name"], prod["description"], prod["sizes"])
         if source == "burkha":
             cat = "Abaya"
+        cleaned_desc = clean_description(prod["description"])
         best_map[key] = (it["time"], {
-            "id": pid, "title": prod["name"], "raw": prod["name"], "text": prod["description"],
+            "id": pid, "title": prod["name"], "raw": prod["name"], "text": cleaned_desc,
             "price": final_price, "inquiry": is_inq, "date": it["time"].isoformat(), "category": cat, "crop": "",
-            "images": images, "videos": videos, "sizes": prod["sizes"], "source": source, "_key": norm_key(prod)})
+            "images": images, "videos": videos, "sizes": prod["sizes"], "source": source,
+            "options": prod.get("options", []), "size_options": prod.get("size_options", []),
+            "is_bulk": prod.get("is_bulk", False), "_key": norm_key(prod)})
     return [v[1] for v in best_map.values()], skipped
 
 
@@ -485,7 +527,8 @@ def write_site(products, now):
     compact = [{"i": p["id"], "t": p["title"], "p": p["price"], "d": p["date"],
                 "k": p["text"], "m": p["images"][0], "c": p.get("category", ""),
                 "s": p.get("sizes", []), "src": p.get("source", ""), "inq": p.get("inquiry", False),
-                "r": idx} for idx, p in enumerate(products)]
+                "opts": p.get("options", []), "sopts": p.get("size_options", []),
+                "bulk": p.get("is_bulk", False), "r": idx} for idx, p in enumerate(products)]
     (OUT / "first.json").write_text(json.dumps(compact[:40], ensure_ascii=False), encoding="utf-8")
     (OUT / "light.json").write_text(json.dumps(compact, ensure_ascii=False), encoding="utf-8")
     buckets = {c: [] for c in "0123456789abcdef"}
@@ -496,8 +539,6 @@ def write_site(products, now):
     cfg = {"shop_name": SETTINGS["shop_name"], "whatsapp": SETTINGS.get("whatsapp", ""),
            "order_url": SETTINGS.get("order_url", ""), "v": str(int(now.timestamp()))}
     (OUT / "config.json").write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
-
-
 def group_key(name):
     n = name.lower()
     numeric_map = SETTINGS.get("numeric_group_map", {})
@@ -526,19 +567,15 @@ def process_zip(zip_path, now, tag):
 
 
 def detect_category(title, text, sizes):
-    """Classify product. No size → Unstitched. Else keyword match → category."""
     t = (title + " " + (text or "")).lower()
-    if re.search(r"kaftaan|kaftan", t): return "Kaftaan"
-    if re.search(r"burqa|burkha|naqab", t): return "Burqa"
-    if re.search(r"abaya|abayas", t): return "Abaya"
-    if re.search(r"hijab|scarf", t): return "Hijab & Naqab"
-    if re.search(r"modest|co-ord|co ord", t): return "Modest Wear"
+    if re.search(r"cord\s*set|co-?ord", t): return "Premium Cord Set"
     if re.search(r"sharara|gharara", t): return "Sharara & Gharara"
-    if re.search(r"palazzo", t): return "Palazzo Sets"
     if re.search(r"kurti", t): return "Kurtis"
-    if re.search(r"party|wedding|bridal", t): return "Party Wear"
-    if re.search(r"salwar|kameez|suit", t): return "Salwar Kameez"
-    if not sizes: return "Unstitched"
+    if re.search(r"kids|baby|boy\s+|girl\s+", t): return "Kids Wear"
+    if re.search(r"abaya|burqa|burkha|kaftaan|kaftan|naqab|hijab|modest", t): return "Abaya"
+    if re.search(r"salwar|kameez|suit|pakistani", t): return "Salwar Kameez"
+    if re.search(r"party|wedding|bridal", t): return "Salwar Kameez"
+    if not sizes: return "Salwar Kameez"
     return "Other"
 def _libas_get(url, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": "SAZ-Sync/1.0"})
@@ -770,7 +807,6 @@ async def sync_downloads(chat, st):
                 st[k] = {"msg_id": info["msg_id"], "name": info["name"], "size": info["size"],
                          "offset": 0, "zip_done": False, "json_done": False}
                 (ZIPS / f"{k}.zip").unlink(missing_ok=True)
-                (PRODS / f"{k}.json").unlink(missing_ok=True)
                 mark_changed()
                 print("naya zip mila:", k, info["name"], flush=True)
         save_state(st)
@@ -808,7 +844,22 @@ def process_pending(st, now):
             log_err(f"group {k} processing", e)
             continue
         PRODS.mkdir(parents=True, exist_ok=True)
-        (PRODS / f"{k}.json").write_text(json.dumps(prods, ensure_ascii=False), encoding="utf-8")
+        jf = PRODS / f"{k}.json"
+        existing = []
+        if jf.exists():
+            try:
+                existing = json.loads(jf.read_text(encoding="utf-8"))
+            except Exception:
+                existing = []
+        merged = {}
+        for p in existing:
+            key = norm_key({"name": p.get("title", ""), "price": p.get("price", 0), "description": p.get("text", "")})
+            merged[key] = p
+        for p in prods:
+            key = p.pop("_key", None) or norm_key({"name": p.get("title", ""), "price": p.get("price", 0), "description": p.get("text", "")})
+            merged[key] = p
+        all_prods = list(merged.values())
+        jf.write_text(json.dumps(all_prods, ensure_ascii=False), encoding="utf-8")
         cur["json_done"] = True
         (ZIPS / f"{k}.zip").unlink(missing_ok=True)
         shutil.rmtree(WORK / k, ignore_errors=True)
