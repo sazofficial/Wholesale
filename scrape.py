@@ -305,19 +305,23 @@ def save_media(names, index):
                         im = im.convert("RGB")
                         im.thumbnail((720, 720), Image.LANCZOS)
                         im.save(out, "JPEG", quality=70, optimize=True, progressive=True)
-                if f"images/{out.name}" not in images:
-                    images.append(f"images/{out.name}")
+                rel = f"images/{out.name}"
+                if R2_PUBLIC and r2_upload_file(out, rel):
+                    rel = r2_url(rel)
+                if rel not in images:
+                    images.append(rel)
             elif ext == ".mp4" and p.stat().st_size <= MAX_VIDEO:
                 out = VID_DIR / f"{file_hash(p)}.mp4"
                 if not out.exists():
                     shutil.copyfile(p, out)
-                if f"videos/{out.name}" not in videos:
-                    videos.append(f"videos/{out.name}")
+                rel = f"videos/{out.name}"
+                if R2_PUBLIC and r2_upload_file(out, rel, "video/mp4"):
+                    rel = r2_url(rel)
+                if rel not in videos:
+                    videos.append(rel)
         except Exception as e:
             print("media skip:", n, e, flush=True)
     return images, videos
-
-
 def build(msgs, index, now):
     """Media ko product text se TIME se jodta hai: +-2 minute ke andar, sabse nazdeek wala product.
     Variants alag products banenge, sab ki photos same."""
@@ -491,7 +495,10 @@ def download_libas_image(url):
             im.thumbnail((720, 720), Image.LANCZOS)
             im.save(out, "JPEG", quality=70, optimize=True, progressive=True)
         tmp.unlink(missing_ok=True)
-        return f"images/{out.name}"
+        rel = f"images/{out.name}"
+        if R2_PUBLIC and r2_upload_file(out, rel):
+            return r2_url(rel)
+        return rel
     except Exception as e:
         print(f"Libas image skip: {e}", flush=True)
         return None
@@ -734,6 +741,7 @@ def process_pending(st, now):
 
 
 def publish(st, now):
+    migrate_products_to_r2()
     order = [o.lower() for o in SETTINGS.get("group_order", [])]
     keys = [p.stem for p in PRODS.glob("*.json")]
     if not keys:
@@ -751,15 +759,18 @@ def publish(st, now):
     for p in products:
         used.update(p["images"])
         used.update(p["videos"])
-    for rel in used:
-        src, dst = STORE / rel, OUT / rel
-        if src.exists() and not dst.exists():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
+    if not R2_PUBLIC:
+        for rel in used:
+            src, dst = STORE / rel, OUT / rel
+            if src.exists() and not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
     if all(c["json_done"] for c in st.values()):
         for folder, sub in ((IMG_DIR, "images"), (VID_DIR, "videos")):
             for f in folder.glob("*"):
-                if f"{sub}/{f.name}" not in used:
+                key_local = f"{sub}/{f.name}"
+                key_url = r2_url(key_local)
+                if key_local not in used and key_url not in used:
                     f.unlink(missing_ok=True)
                     mark_changed()
     print(f"SITE: {len(products)} products (groups: {keys})", flush=True)
@@ -843,3 +854,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
