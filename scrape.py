@@ -27,17 +27,6 @@ def get_r2():
         )
     return _r2
 
-def r2_upload_file(local_path, key, content_type="image/jpeg"):
-    try:
-        get_r2().upload_file(
-            str(local_path), R2_BUCKET, key,
-            ExtraArgs={"ContentType": content_type, "CacheControl": "public, max-age=31536000, immutable"}
-        )
-        return True
-    except Exception as e:
-        print(f"R2 upload failed: {key}: {e}", flush=True)
-        return False
-
 def r2_url(path):
     if not path or path.startswith("http"):
         return path
@@ -190,7 +179,7 @@ PRICE_SIZE = re.compile(
     re.I
 )
 PROMO_TITLE = re.compile(
-    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRODUCT$|^PRICE$|^COLOUR$|^COLOR$|^DETAILS$|^FABRIC$|^DESIGN\s*HIGHLIGHTS$|^SIZE$|^DESCRIPTION$|^PREMIUM\s*COLLECTION$",
+    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRICE$|^COLOUR$|^COLOR$",
     re.I
 )
 
@@ -215,7 +204,7 @@ REMOVE_LINE_PATTERNS = [
     re.compile(r"^\s*NO\s+(?:ANY\s+)?LESS|^\s*NO\s+GST|^\s*FINAL\s+RATE", re.I),
     re.compile(r"^[*_~]*\s*(?:DETAILS|FABRIC|DESIGN\s*HIGHLIGHTS|SIZE|PRICE|DESCRIPTION|PREMIUM\s*COLLECTION|LUXURY|ELEGANT)\s*:?\s*[*_~]*$", re.I),
     re.compile(r"^\s*Premium\s+Collection\s*[•·\-].*$", re.I),
-    re.compile(r"^\s*[⸻═━─—–=~•·*\-]+\s*$", re.I),
+    re.compile(r"^\s*[⸻═━─—–=~•·*\-]+\s*$"),
 ]
 
 
