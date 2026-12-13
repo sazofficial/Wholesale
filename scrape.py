@@ -45,13 +45,69 @@ def r2_url(path):
         return path
     return f"{R2_PUBLIC}/{path}"
 
+def r2_upload_file(local_path, key, content_type="image/jpeg"):
+    try:
+        try:
+            get_r2().head_object(Bucket=R2_BUCKET, Key=key)
+            return True
+        except Exception:
+            pass
+        get_r2().upload_file(
+            str(local_path), R2_BUCKET, key,
+            ExtraArgs={"ContentType": content_type, "CacheControl": "public, max-age=31536000, immutable"}
+        )
+        return True
+    except Exception as e:
+        print(f"R2 upload failed: {key}: {e}", flush=True)
+        return False
+
+
 def migrate_products_to_r2():
     if not R2_PUBLIC:
         return
     flag = STORE / ".r2_migrated.flag"
     if flag.exists():
         return
-    print("R2 migration: starting (one-time, may take 5-10 min)", flush=True)
+    print("R2 migration: scanning files", flush=True)
+    all_files = {}
+    for f in PRODS.glob("*.json"):
+        try:
+            arr = json.loads(f.read_text(encoding="utf-8"))
+            for p in arr:
+                for field in ("images", "videos"):
+                    if field not in p:
+                        continue
+                    ct = "video/mp4" if field == "videos" else "image/jpeg"
+                    for item in p[field]:
+                        if item.startswith("http"):
+                            continue
+                        if item not in all_files:
+                            local = STORE / item
+                            if local.exists():
+                                all_files[item] = (local, ct)
+        except Exception as e:
+            print(f"R2 migrate scan fail {f.name}: {e}", flush=True)
+    print(f"R2 migration: {len(all_files)} unique files to upload", flush=True)
+    if len(all_files) == 0:
+        flag.write_text("1")
+        print("R2 migration: nothing to upload", flush=True)
+        return
+    uploaded, skipped, failed = 0, 0, 0
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    with ThreadPoolExecutor(max_workers=20) as ex:
+        futures = {ex.submit(r2_upload_file, local, key, ct): key for key, (local, ct) in all_files.items()}
+        for i, fut in enumerate(as_completed(futures)):
+            try:
+                ok = fut.result()
+                if ok:
+                    uploaded += 1
+                else:
+                    failed += 1
+            except Exception:
+                failed += 1
+            if (i + 1) % 100 == 0:
+                print(f"R2 migration: {i + 1}/{len(all_files)} processed", flush=True)
+    print(f"R2 migration: {uploaded} uploaded, {failed} failed", flush=True)
     for f in PRODS.glob("*.json"):
         try:
             arr = json.loads(f.read_text(encoding="utf-8"))
@@ -60,23 +116,18 @@ def migrate_products_to_r2():
                 for field in ("images", "videos"):
                     if field not in p:
                         continue
-                    ct = "video/mp4" if field == "videos" else "image/jpeg"
                     new_list = []
                     for item in p[field]:
                         if item.startswith("http"):
                             new_list.append(item)
-                            continue
-                        local = STORE / item
-                        if local.exists() and r2_upload_file(local, item, ct):
+                        else:
                             new_list.append(r2_url(item))
                             changed = True
-                        else:
-                            new_list.append(item)
                     p[field] = new_list
             if changed:
                 f.write_text(json.dumps(arr, ensure_ascii=False), encoding="utf-8")
         except Exception as e:
-            print(f"R2 migrate fail {f.name}: {e}", flush=True)
+            print(f"R2 migrate update fail {f.name}: {e}", flush=True)
     flag.write_text("1")
     print("R2 migration: complete", flush=True)
 
@@ -770,7 +821,6 @@ def process_pending(st, now):
 
 
 def publish(st, now):
-    migrate_products_to_r2()
     order = [o.lower() for o in SETTINGS.get("group_order", [])]
     keys = [p.stem for p in PRODS.glob("*.json")]
     if not keys:
@@ -848,6 +898,12 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
     CHANGED.unlink(missing_ok=True)
     st = load_state()
+
+# Priority 0: R2 migration (sabse pehle, sabse zaroori)
+    try:
+        migrate_products_to_r2()
+    except Exception as e:
+    log_err("r2 migration", e)
 
     chat = os.environ.get("TG_ZIP_CHANNEL")
     if not chat:
