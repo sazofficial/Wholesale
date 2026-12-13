@@ -139,9 +139,39 @@ PRICE_SIZE = re.compile(
     re.I
 )
 PROMO_TITLE = re.compile(
-    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR",
+    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRICE$|^COLOUR$|^COLOR$",
     re.I
 )
+
+REMOVE_LINE_PATTERNS = [
+    re.compile(r"^\s*PRICE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?|inr)?\s*\d", re.I),
+    re.compile(r"^\s*RATE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?)?\s*\d", re.I),
+    re.compile(r"^\s*(?:COLOUR|COLOR|BLACK|WHITE)\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?)?\s*\d", re.I),
+    re.compile(r"^\s*SHIPPING\s*(?:FREE|FEE)\s*$", re.I),
+    re.compile(r"^\s*BRAND(?:\s*NAME)?\s*[:\-]", re.I),
+    re.compile(r"9979911034|8401600344|VISIT@VAMIKADESIGN", re.I),
+    re.compile(r"WHATSAPP BROADCAST|JOIN OUR|DM FOR|FULL CATALOGUE|BULK UPDATE|CATALOGUE UPDATE", re.I),
+    re.compile(r"SEND YOUR NAME|SEND YOUR CITY|CONTACT FOR ORDER|LATEST UPDATES", re.I),
+    re.compile(r"color\s*&\s*design variation|photographic lighting|monitor settings", re.I),
+    re.compile(r"^\s*(?:\d+\s*)?SIZE\s*\d*\s*[:.\-\u2014\u2013]\s*(?:₹|rs\.?)?\s*\d", re.I),
+    re.compile(r"^\s*SINGLE\s*(?:PC|PIECE)?\s*(?:PRICE)?\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?)?\s*\d", re.I),
+    re.compile(r"^\s*PASHMINA\s+SET.*?\d{3,}", re.I),
+    re.compile(r"THE LIBAS BURKHA WHOLESALE", re.I),
+]
+
+
+def clean_description(text):
+    if not text:
+        return text
+    out = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if any(p.search(s) for p in REMOVE_LINE_PATTERNS):
+            continue
+        out.append(line)
+    return "\n".join(out)
 
 
 def parse_dt(d, t):
@@ -273,8 +303,6 @@ def make_product(text, sender):
         out.append({"name": title[:140], "price": price, "sizes": sizes,
                     "description": desc_txt, "code": code or "", "inquiry": is_inquiry})
     return out, None
-
-
 def margin_for(w):
     for s in SLABS:
         if w <= s["upto"]:
@@ -322,7 +350,7 @@ def save_media(names, index):
         except Exception as e:
             print("media skip:", n, e, flush=True)
     return images, videos
-def build(msgs, index, now):
+def build(msgs, index, now, source=""):
     """Media ko product text se TIME se jodta hai: +-2 minute ke andar, sabse nazdeek wala product.
     Variants alag products banenge, sab ki photos same."""
     cutoff = now - dt.timedelta(days=DAYS)
@@ -343,6 +371,7 @@ def build(msgs, index, now):
             skipped.append(f"{err} ({m['time']:%d-%m %H:%M}): " + text.strip().splitlines()[0][:50])
             continue
         for prod in prods:
+            prod["description"] = clean_description(prod["description"])
             items.append({"time": m["time"], "prod": prod, "names": list(files)})
     for t, fl in media:
         near = [it for it in items if abs((it["time"] - t).total_seconds()) <= TIME_WINDOW]
@@ -375,10 +404,12 @@ def build(msgs, index, now):
             continue
         pid = "p" + hashlib.sha1("|".join(key).encode("utf-8")).hexdigest()[:8]
         cat = detect_category(prod["name"], prod["description"], prod["sizes"])
+        if source == "burkha":
+            cat = "Abaya"
         best_map[key] = (it["time"], {
             "id": pid, "title": prod["name"], "raw": prod["name"], "text": prod["description"],
             "price": final_price, "inquiry": is_inq, "date": it["time"].isoformat(), "category": cat, "crop": "",
-            "images": images, "videos": videos, "sizes": prod["sizes"], "_key": norm_key(prod)})
+            "images": images, "videos": videos, "sizes": prod["sizes"], "source": source, "_key": norm_key(prod)})
     return [v[1] for v in best_map.values()], skipped
 
 
@@ -400,10 +431,10 @@ def merge_groups(list_of_product_lists):
 
 
 def write_site(products, now):
-    products.sort(key=lambda p: p["date"], reverse=True)
     compact = [{"i": p["id"], "t": p["title"], "p": p["price"], "d": p["date"],
                 "k": p["text"], "m": p["images"][0], "c": p.get("category", ""),
-                "s": p.get("sizes", []), "src": p.get("source", ""), "inq": p.get("inquiry", False)} for p in products]
+                "s": p.get("sizes", []), "src": p.get("source", ""), "inq": p.get("inquiry", False),
+                "r": idx} for idx, p in enumerate(products)]
     (OUT / "first.json").write_text(json.dumps(compact[:40], ensure_ascii=False), encoding="utf-8")
     (OUT / "light.json").write_text(json.dumps(compact, ensure_ascii=False), encoding="utf-8")
     buckets = {c: [] for c in "0123456789abcdef"}
@@ -440,7 +471,7 @@ def process_zip(zip_path, now, tag):
     text = txts[0].read_text(encoding="utf-8", errors="ignore")
     msgs = parse_chat(text)
     print(f"{tag} chat range:", msgs[0]["time"], "to", msgs[-1]["time"], "| messages:", len(msgs), flush=True)
-    return build(msgs, index, now)
+    return build(msgs, index, now, source=tag)
 
 
 def detect_category(title, text, sizes):
@@ -568,8 +599,6 @@ def convert_libas_product(raw, now, start_time):
     except Exception as e:
         print(f"Libas convert error: {e}", flush=True)
         return None
-
-
 def sync_libas(now):
     if not SETTINGS.get("libas_enabled", True):
         print("Libas sync disabled (libas_enabled=false)", flush=True)
@@ -752,8 +781,19 @@ def publish(st, now):
     lists = []
     for k in keys:
         arr = json.loads((PRODS / f"{k}.json").read_text(encoding="utf-8"))
+        for p in arr:
+            if not p.get("source"):
+                p["source"] = "libas" if k == "libas" else k
+            if p.get("source") == "burkha":
+                p["category"] = "Abaya"
         lists.append([p for p in arr if dt.datetime.fromisoformat(p["date"]) >= cutoff])
     products = merge_groups(lists)
+    top_n = int(SETTINGS.get("libas_top_n", 12))
+    libas = [p for p in products if p.get("source") == "libas"]
+    other = [p for p in products if p.get("source") != "libas"]
+    libas.sort(key=lambda p: p["date"], reverse=True)
+    other.sort(key=lambda p: p["date"], reverse=True)
+    products = libas[:top_n] + other + libas[top_n:]
     write_site(products, now)
     used = set()
     for p in products:
@@ -854,4 +894,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
