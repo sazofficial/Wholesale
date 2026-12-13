@@ -179,9 +179,13 @@ PRICE_SIZE = re.compile(
     re.I
 )
 PROMO_TITLE = re.compile(
-    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRICE$|^COLOUR$|^COLOR$",
+    r"NEW ARRIVAL|WINTER EDITION|NEW MODEST DROP|ZOOM HANDWORK|LASER CUTWORK|LAYERED MODEST|NEW COLLECTION|NEW DESIGN|RESELLERS|WHOLESALE BUYERS|DM TO|BOOK YOUR|^PRODUCT\s*NAME$|^PRODUCT$|^PRICE$|^COLOUR$|^COLOR$|^DETAILS$|^FABRIC$|^DESIGN\s*HIGHLIGHTS$|^SIZE$|^DESCRIPTION$|^PREMIUM\s*COLLECTION$",
     re.I
 )
+BULK_ONLY = re.compile(r"^\s*(?:qty|pcs|pieces)\s*[:.\-]\s*\d+|^\s*\d+\s*pcs?\s+(?:set|only|bulk)|\bbulk\s+only\b|\bMOQ\b|set\s+to\s+set", re.I)
+COLOUR_VAR = re.compile(r"^(colou?rs?|black|white|maroon|red|blue|green|pink|beige|navy|wine|grey|gray)(?:\s*colou?r)?\s*[:\-=@]+\s*(?:₹|rs\.?)?\s*(\d[\d,]{2,6})\s*(?:/-?)?\s*$", re.I)
+SIZE_VAR = re.compile(r"^(?:size\s*[:\-]?\s*(XS|S|M|L|XL|XXL|3XL|4XL|5XL|\d{2})|(XS|S|M|L|XL|XXL|3XL|4XL|5XL))\s*[:\-=@]+\s*(?:₹|rs\.?)?\s*(\d[\d,]{2,6})\s*(?:/-?)?\s*$", re.I)
+NORMAL_SPECIAL = re.compile(r"^(normal|special|regular|plus)(?:\s*size)?\s*[:\-=@]+\s*(?:₹|rs\.?)?\s*(\d[\d,]{2,6})\s*(?:/-?)?\s*$", re.I)
 
 REMOVE_LINE_PATTERNS = [
     re.compile(r"^\s*(?:NET\s+)?PRICE\s*[:.\-\u2014\u2013]?\s*(?:₹|rs\.?|inr)?\s*\d.*$", re.I),
