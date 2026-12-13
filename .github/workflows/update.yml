@@ -24,7 +24,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install packages
-        run: pip install telethon pillow
+        run: pip install telethon pillow boto3
 
       - name: Restore saved progress
         uses: actions/cache/restore@v4
@@ -45,6 +45,11 @@ jobs:
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
           TG_ZIP_CHANNEL: ${{ secrets.TG_ZIP_CHANNEL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
         run: timeout 29m python -u scrape.py
 
       - name: Save progress
