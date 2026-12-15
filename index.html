@@ -1096,6 +1096,36 @@ function clrShow(){
 }
 ["click","change","keyup","hashchange"].forEach(function(ev){window.addEventListener(ev,function(){setTimeout(clrShow,200)},true)});
 function clearAll(){history.scrollRestoration="manual";window.scrollTo(0,0);location.replace(location.pathname)}
+/* ===== Video sirf screen par ho tab chale ===== */
+var vTimer;
+function vOnScreen(v){
+  if(document.hidden||$("pol")||$("ss").classList.contains("on")||!v.offsetParent)return false;
+  var r=v.getBoundingClientRect();
+  var w=Math.min(r.right,innerWidth)-Math.max(r.left,0),h=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);
+  return w>0&&h>0&&w*h>r.width*r.height*0.5;
+}
+function vSync(){
+  document.querySelectorAll("video").forEach(function(v){
+    if(!vOnScreen(v)){
+      v.dataset.stop="";
+      if(!v.paused){v.dataset.auto="1";v.pause()}
+    }else if(v.paused&&!v.dataset.stop){
+      if(!v.dataset.started){v.dataset.started="1";v.muted=true}
+      var p=v.play();if(p)p.catch(function(){});
+    }
+  });
+}
+function vLater(){clearTimeout(vTimer);vTimer=setTimeout(vSync,120)}
+document.addEventListener("pause",function(e){
+  var v=e.target;if(v.tagName!=="VIDEO")return;
+  if(v.dataset.auto){v.dataset.auto="";return}
+  if(vOnScreen(v))v.dataset.stop="1";
+},true);
+["scroll","click","hashchange","resize","keyup","loadeddata"].forEach(function(n){document.addEventListener(n,vLater,true);window.addEventListener(n,vLater)});
+document.addEventListener("visibilitychange",vSync);
+window.addEventListener("pagehide",function(){document.querySelectorAll("video").forEach(function(v){v.pause()})});
+new MutationObserver(vLater).observe(document.body,{childList:true,subtree:true});
+vLater();
 </script>
 </body>
   </html>
